@@ -3,18 +3,17 @@ import {
   collection,
   doc,
   getDocs,
-  getDoc,
   setDoc,
   updateDoc,
   deleteDoc,
   query,
-  orderBy,
+  where,
   limit,
-  serverTimestamp,
+  increment,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { db } from '../lib/firebase';
 import { useAuth } from './AuthContext';
-import { Recipe, RecipeComment, RecipeRating, UserList, SocialPlatform, RecipeCategory } from '../types/recipe';
+import { Recipe, RecipeComment, UserList } from '../types/recipe';
 import { INITIAL_RECIPES } from '../data/initialRecipes';
 
 interface RecipeContextType {
@@ -23,7 +22,20 @@ interface RecipeContextType {
   loading: boolean;
   activeListId: string | null;
   setActiveListId: (listId: string | null) => void;
-  addRecipe: (recipeData: Omit<Recipe, 'id' | 'authorId' | 'authorName' | 'likesCount' | 'ratingCount' | 'ratingSum' | 'avgRating' | 'commentsCount' | 'createdAt'>) => Promise<string>;
+  addRecipe: (
+    recipeData: Omit<
+      Recipe,
+      | 'id'
+      | 'authorId'
+      | 'authorName'
+      | 'likesCount'
+      | 'ratingCount'
+      | 'ratingSum'
+      | 'avgRating'
+      | 'commentsCount'
+      | 'createdAt'
+    >
+  ) => Promise<string>;
   deleteRecipe: (recipeId: string) => Promise<void>;
   toggleLike: (recipeId: string) => Promise<boolean>;
   isLikedByUser: (recipeId: string) => boolean;
@@ -46,8 +58,34 @@ const LOCAL_STORAGE_LIKES = 'tarifbox_user_likes';
 const LOCAL_STORAGE_RATINGS = 'tarifbox_user_ratings';
 const LOCAL_STORAGE_COMMENTS = 'tarifbox_recipe_comments';
 
+function buildDefaultLists(ownerId: string): UserList[] {
+  const suffix = ownerId === 'default' ? '' : `-${ownerId.slice(0, 12)}`;
+  const now = new Date().toISOString();
+  return [
+    {
+      id: `list-wishlist${suffix}`,
+      userId: ownerId,
+      name: 'Denenmek Üzere (İstek Listesi)',
+      description: 'Sosyal medyada görüp ilk fırsatta denemek istediğim tarifler',
+      icon: 'Bookmark',
+      recipeIds: ['seed-san-sebastian', 'seed-truffle-pasta'],
+      createdAt: now,
+    },
+    {
+      id: `list-favorites${suffix}`,
+      userId: ownerId,
+      name: 'Favorilerim & Beğendiklerim',
+      description: 'Daha önce yapıp bayıldığım ve puanladığım tarifler',
+      icon: 'Heart',
+      recipeIds: ['seed-butter-chicken', 'seed-avocado-toast'],
+      createdAt: now,
+    },
+  ];
+}
+
 export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useAuth();
+  const { user, firebaseUser, authReady } = useAuth();
+
   const [recipes, setRecipes] = useState<Recipe[]>(() => {
     const cached = localStorage.getItem(LOCAL_STORAGE_RECIPES);
     return cached ? JSON.parse(cached) : INITIAL_RECIPES;
@@ -56,26 +94,7 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [userLists, setUserLists] = useState<UserList[]>(() => {
     const cached = localStorage.getItem(LOCAL_STORAGE_LISTS);
     if (cached) return JSON.parse(cached);
-    return [
-      {
-        id: 'list-wishlist',
-        userId: 'default',
-        name: 'Denenmek Üzere (İstek Listesi)',
-        description: 'Sosyal medyada görüp ilk fırsatta denemek istediğim tarifler',
-        icon: 'Bookmark',
-        recipeIds: ['seed-san-sebastian', 'seed-truffle-pasta'],
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: 'list-favorites',
-        userId: 'default',
-        name: 'Favorilerim & Beğendiklerim',
-        description: 'Daha önce yapıp bayıldığım ve puanladığım tarifler',
-        icon: 'Heart',
-        recipeIds: ['seed-butter-chicken', 'seed-avocado-toast'],
-        createdAt: new Date().toISOString(),
-      },
-    ];
+    return buildDefaultLists('default');
   });
 
   const [likedRecipeIds, setLikedRecipeIds] = useState<Set<string>>(() => {
@@ -88,7 +107,7 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return cached ? JSON.parse(cached) : { 'seed-truffle-pasta': 5 };
   });
 
-  const [loading, setLoading] = useState(false);
+  const [loading] = useState(false);
   const [activeListId, setActiveListId] = useState<string | null>(null);
 
   // Sync state to local storage for offline PWA resilience
@@ -108,31 +127,22 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     localStorage.setItem(LOCAL_STORAGE_RATINGS, JSON.stringify(userRatings));
   }, [userRatings]);
 
-  // Fetch or Seed Recipes from Firestore
+  // Fetch Recipes from Firestore (combine with starter recipes so feed is never empty)
   const refreshRecipes = useCallback(async () => {
     try {
       const q = query(collection(db, 'recipes'), limit(60));
       const snapshot = await getDocs(q);
 
-      if (snapshot.empty) {
-        // Seed initial recipes if firestore collection is clean
-        for (const seed of INITIAL_RECIPES) {
-          try {
-            await setDoc(doc(db, 'recipes', seed.id), {
-              ...seed,
-              createdAt: seed.createdAt || new Date().toISOString(),
-            });
-          } catch (seedErr) {
-            console.warn('Could not seed Firestore directly (permissions or offline), using local seed:', seedErr);
-          }
-        }
-        setRecipes(INITIAL_RECIPES);
-      } else {
+      if (!snapshot.empty) {
         const loaded: Recipe[] = [];
+        const loadedIds = new Set<string>();
         snapshot.forEach((docSnap) => {
           loaded.push({ id: docSnap.id, ...docSnap.data() } as Recipe);
+          loadedIds.add(docSnap.id);
         });
-        setRecipes(loaded);
+        // Include starter recipes that haven't been persisted yet
+        const missingSeeds = INITIAL_RECIPES.filter((seed) => !loadedIds.has(seed.id));
+        setRecipes([...loaded, ...missingSeeds]);
       }
     } catch (err) {
       console.warn('Firestore getDocs fallback to cache:', err);
@@ -143,17 +153,68 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     refreshRecipes();
   }, [refreshRecipes]);
 
+  // Load or initialize the authenticated Google user's custom lists from Firestore
+  useEffect(() => {
+    if (!authReady || !firebaseUser) return;
+    const uid = firebaseUser.uid;
+    let active = true;
+
+    const loadUserLists = async () => {
+      try {
+        const q = query(collection(db, 'user_lists'), where('userId', '==', uid), limit(50));
+        const snapshot = await getDocs(q);
+        if (!active) return;
+
+        if (snapshot.empty) {
+          const defaults = buildDefaultLists(uid);
+          setUserLists(defaults);
+          for (const list of defaults) {
+            await setDoc(doc(db, 'user_lists', list.id), list);
+          }
+        } else {
+          const fetched: UserList[] = [];
+          snapshot.forEach((d) => fetched.push({ id: d.id, ...d.data() } as UserList));
+          setUserLists(fetched);
+        }
+      } catch (err) {
+        console.warn('Could not load user_lists from Firestore, using cached lists:', err);
+      }
+    };
+
+    loadUserLists();
+    return () => {
+      active = false;
+    };
+  }, [authReady, firebaseUser]);
+
+  // Helper: Check if a real authenticated Firebase user is active
+  const activeFirebaseUid = firebaseUser?.uid || null;
+
   // Add Recipe
   const addRecipe = async (
-    recipeData: Omit<Recipe, 'id' | 'authorId' | 'authorName' | 'likesCount' | 'ratingCount' | 'ratingSum' | 'avgRating' | 'commentsCount' | 'createdAt'>
+    recipeData: Omit<
+      Recipe,
+      | 'id'
+      | 'authorId'
+      | 'authorName'
+      | 'likesCount'
+      | 'ratingCount'
+      | 'ratingSum'
+      | 'avgRating'
+      | 'commentsCount'
+      | 'createdAt'
+    >
   ): Promise<string> => {
     const id = 'rec-' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
-    const authorId = user?.uid || 'guest-user';
-    const authorName = user?.displayName || 'Misafir Kullanıcı';
-    const authorPhoto = user?.photoURL;
+    const authorId = activeFirebaseUid || user?.uid || 'guest-user';
+    const authorName = (user?.displayName || firebaseUser?.displayName || 'Misafir Kullanıcı').slice(0, 100);
+    const authorPhoto = user?.photoURL || firebaseUser?.photoURL || undefined;
 
     const newRecipe: Recipe = {
       ...recipeData,
+      title: recipeData.title.slice(0, 120),
+      sourceUrl: recipeData.sourceUrl.slice(0, 500),
+      description: (recipeData.description || '').slice(0, 2000),
       id,
       authorId,
       authorName,
@@ -169,11 +230,13 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     // Update local state immediately for instant feedback
     setRecipes((prev) => [newRecipe, ...prev]);
 
-    // Persist to Firestore if online
-    try {
-      await setDoc(doc(db, 'recipes', id), newRecipe);
-    } catch (err) {
-      console.warn('Failed to sync new recipe to Firestore (saved locally):', err);
+    // Persist to Firestore only when authenticated with Firebase Auth
+    if (activeFirebaseUid) {
+      try {
+        await setDoc(doc(db, 'recipes', id), newRecipe);
+      } catch (err) {
+        console.warn('Failed to sync new recipe to Firestore (saved locally):', err);
+      }
     }
 
     return id;
@@ -182,7 +245,6 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Delete Recipe
   const deleteRecipe = async (recipeId: string) => {
     setRecipes((prev) => prev.filter((r) => r.id !== recipeId));
-    // Remove from user lists too
     setUserLists((prev) =>
       prev.map((l) => ({
         ...l,
@@ -190,10 +252,12 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }))
     );
 
-    try {
-      await deleteDoc(doc(db, 'recipes', recipeId));
-    } catch (err) {
-      console.warn('Failed to delete from Firestore (deleted locally):', err);
+    if (activeFirebaseUid) {
+      try {
+        await deleteDoc(doc(db, 'recipes', recipeId));
+      } catch (err) {
+        console.warn('Failed to delete from Firestore (deleted locally):', err);
+      }
     }
   };
 
@@ -202,7 +266,6 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const isCurrentlyLiked = likedRecipeIds.has(recipeId);
     const nextState = !isCurrentlyLiked;
 
-    // Update liked set
     setLikedRecipeIds((prev) => {
       const copy = new Set(prev);
       if (nextState) copy.add(recipeId);
@@ -210,7 +273,6 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return copy;
     });
 
-    // Update recipe like count
     setRecipes((prev) =>
       prev.map((r) => {
         if (r.id === recipeId) {
@@ -221,21 +283,22 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       })
     );
 
-    // If active user, try Firestore update
-    if (user?.uid) {
+    if (activeFirebaseUid) {
       try {
-        const likeRef = doc(db, 'recipes', recipeId, 'likes', user.uid);
+        const likeRef = doc(db, 'recipes', recipeId, 'likes', activeFirebaseUid);
         if (nextState) {
-          await setDoc(likeRef, { recipeId, userId: user.uid, createdAt: new Date().toISOString() });
+          await setDoc(likeRef, {
+            recipeId,
+            userId: activeFirebaseUid,
+            createdAt: new Date().toISOString(),
+          });
         } else {
           await deleteDoc(likeRef);
         }
-        // Update recipe doc likes count
-        const recRef = doc(db, 'recipes', recipeId);
-        const targetRecipe = recipes.find((r) => r.id === recipeId);
-        if (targetRecipe) {
-          await updateDoc(recRef, {
-            likesCount: Math.max(0, targetRecipe.likesCount + (nextState ? 1 : -1)),
+
+        if (!recipeId.startsWith('seed-')) {
+          await updateDoc(doc(db, 'recipes', recipeId), {
+            likesCount: increment(nextState ? 1 : -1),
             updatedAt: new Date().toISOString(),
           });
         }
@@ -252,44 +315,50 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Rate Recipe
   const rateRecipe = async (recipeId: string, score: number) => {
     const previousScore = userRatings[recipeId] || null;
+    const target = recipes.find((r) => r.id === recipeId);
+
+    let computedUpdate: { ratingSum: number; ratingCount: number; avgRating: number } | null = null;
+    if (target) {
+      let newSum = target.ratingSum;
+      let newCount = target.ratingCount;
+      if (previousScore !== null) {
+        newSum = newSum - previousScore + score;
+      } else {
+        newSum = newSum + score;
+        newCount = newCount + 1;
+      }
+      const avg = newCount > 0 ? Number((newSum / newCount).toFixed(1)) : 0;
+      computedUpdate = { ratingSum: newSum, ratingCount: newCount, avgRating: avg };
+    }
 
     setUserRatings((prev) => ({ ...prev, [recipeId]: score }));
 
-    setRecipes((prev) =>
-      prev.map((r) => {
-        if (r.id === recipeId) {
-          let newSum = r.ratingSum;
-          let newCount = r.ratingCount;
+    if (computedUpdate) {
+      const nextRating = computedUpdate;
+      setRecipes((prev) =>
+        prev.map((r) => (r.id === recipeId ? { ...r, ...nextRating } : r))
+      );
+    }
 
-          if (previousScore !== null) {
-            newSum = newSum - previousScore + score;
-          } else {
-            newSum = newSum + score;
-            newCount = newCount + 1;
-          }
-
-          const avg = newCount > 0 ? Number((newSum / newCount).toFixed(1)) : 0;
-          return {
-            ...r,
-            ratingSum: newSum,
-            ratingCount: newCount,
-            avgRating: avg,
-          };
-        }
-        return r;
-      })
-    );
-
-    if (user?.uid) {
+    if (activeFirebaseUid) {
       try {
-        const ratingRef = doc(db, 'recipes', recipeId, 'ratings', user.uid);
+        const ratingRef = doc(db, 'recipes', recipeId, 'ratings', activeFirebaseUid);
         await setDoc(ratingRef, {
           recipeId,
-          userId: user.uid,
-          userName: user.displayName,
+          userId: activeFirebaseUid,
+          userName: (user?.displayName || firebaseUser?.displayName || 'Kullanıcı').slice(0, 100),
           score,
           createdAt: new Date().toISOString(),
         });
+
+        if (!recipeId.startsWith('seed-') && computedUpdate) {
+          await updateDoc(doc(db, 'recipes', recipeId), {
+            ratingSum: computedUpdate.ratingSum,
+            ratingCount: computedUpdate.ratingCount,
+            avgRating: computedUpdate.avgRating,
+            updatedAt: new Date().toISOString(),
+          });
+        }
       } catch (err) {
         console.warn('Rating sync error:', err);
       }
@@ -300,40 +369,45 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Comments
   const addComment = async (recipeId: string, content: string) => {
-    if (!content.trim()) return;
+    const trimmed = content.trim().slice(0, 500);
+    if (!trimmed) return;
     const commentId = 'com-' + Date.now().toString(36);
     const newComment: RecipeComment = {
       id: commentId,
       recipeId,
-      userId: user?.uid || 'guest-user',
-      userName: user?.displayName || 'Misafir Kullanıcı',
-      userPhoto: user?.photoURL,
-      content: content.trim(),
+      userId: activeFirebaseUid || user?.uid || 'guest-user',
+      userName: (user?.displayName || firebaseUser?.displayName || 'Misafir Kullanıcı').slice(0, 100),
+      userPhoto: user?.photoURL || firebaseUser?.photoURL || undefined,
+      content: trimmed,
       createdAt: new Date().toISOString(),
     };
 
-    // Store in local comments cache
     const existingCommentsStr = localStorage.getItem(`${LOCAL_STORAGE_COMMENTS}_${recipeId}`);
     const existingComments: RecipeComment[] = existingCommentsStr ? JSON.parse(existingCommentsStr) : [];
     localStorage.setItem(`${LOCAL_STORAGE_COMMENTS}_${recipeId}`, JSON.stringify([newComment, ...existingComments]));
 
-    // Increment commentsCount in recipe state
     setRecipes((prev) =>
       prev.map((r) => (r.id === recipeId ? { ...r, commentsCount: r.commentsCount + 1 } : r))
     );
 
-    // Try Firestore
-    if (user?.uid) {
+    if (activeFirebaseUid) {
       try {
         const commentRef = doc(db, 'recipes', recipeId, 'comments', commentId);
         await setDoc(commentRef, newComment);
+
+        if (!recipeId.startsWith('seed-')) {
+          await updateDoc(doc(db, 'recipes', recipeId), {
+            commentsCount: increment(1),
+            updatedAt: new Date().toISOString(),
+          });
+        }
       } catch (err) {
         console.warn('Comment sync error:', err);
       }
     }
   };
 
-  const getRecipeComments = async (recipeId: string): Promise<RecipeComment[]> => {
+  const getRecipeComments = useCallback(async (recipeId: string): Promise<RecipeComment[]> => {
     try {
       const q = query(collection(db, 'recipes', recipeId, 'comments'), limit(50));
       const snap = await getDocs(q);
@@ -351,7 +425,6 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return JSON.parse(cached);
     }
 
-    // Default mock comments for seeded recipes
     if (recipeId === 'seed-san-sebastian') {
       return [
         {
@@ -384,24 +457,25 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ];
     }
     return [];
-  };
+  }, []);
 
   // Custom User Lists
   const createCustomList = async (name: string, description?: string, icon?: string): Promise<string> => {
     const listId = 'list-' + Date.now().toString(36);
+    const ownerId = activeFirebaseUid || user?.uid || 'default';
     const newList: UserList = {
       id: listId,
-      userId: user?.uid || 'default',
-      name: name.trim(),
-      description: description?.trim(),
-      icon: icon || 'FolderHeart',
+      userId: ownerId,
+      name: name.trim().slice(0, 60),
+      description: description?.trim().slice(0, 200),
+      icon: (icon || 'FolderHeart').slice(0, 30),
       recipeIds: [],
       createdAt: new Date().toISOString(),
     };
 
     setUserLists((prev) => [newList, ...prev]);
 
-    if (user?.uid) {
+    if (activeFirebaseUid) {
       try {
         await setDoc(doc(db, 'user_lists', listId), newList);
       } catch (err) {
@@ -417,7 +491,7 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (activeListId === listId) {
       setActiveListId(null);
     }
-    if (user?.uid) {
+    if (activeFirebaseUid) {
       try {
         await deleteDoc(doc(db, 'user_lists', listId));
       } catch (err) {
@@ -427,30 +501,35 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const toggleRecipeInList = async (listId: string, recipeId: string) => {
+    const targetList = userLists.find((l) => l.id === listId);
+    const has = targetList ? targetList.recipeIds.includes(recipeId) : false;
+    const nextIds = targetList
+      ? has
+        ? targetList.recipeIds.filter((id) => id !== recipeId)
+        : [...targetList.recipeIds, recipeId]
+      : [recipeId];
+
     setUserLists((prev) =>
       prev.map((l) => {
         if (l.id === listId) {
-          const has = l.recipeIds.includes(recipeId);
-          const nextIds = has ? l.recipeIds.filter((id) => id !== recipeId) : [...l.recipeIds, recipeId];
           return { ...l, recipeIds: nextIds };
         }
         return l;
       })
     );
 
-    if (user?.uid) {
+    if (activeFirebaseUid && targetList) {
       try {
-        const targetList = userLists.find((l) => l.id === listId);
-        if (targetList) {
-          const has = targetList.recipeIds.includes(recipeId);
-          const nextIds = has
-            ? targetList.recipeIds.filter((id) => id !== recipeId)
-            : [...targetList.recipeIds, recipeId];
-          await updateDoc(doc(db, 'user_lists', listId), {
+        await setDoc(
+          doc(db, 'user_lists', listId),
+          {
+            ...targetList,
+            userId: activeFirebaseUid,
             recipeIds: nextIds,
             updatedAt: new Date().toISOString(),
-          });
-        }
+          },
+          { merge: true }
+        );
       } catch (err) {
         console.warn('Error toggling recipe in list in Firestore:', err);
       }

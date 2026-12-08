@@ -59,7 +59,7 @@ export const CustomListsView: React.FC<CustomListsViewProps> = ({
               <span>Tüm Listelerime Dön</span>
             </button>
 
-            {selectedList.id !== 'list-wishlist' && selectedList.id !== 'list-favorites' && (
+            {!selectedList.id.startsWith('list-wishlist') && !selectedList.id.startsWith('list-favorites') && (
               <button
                 onClick={() => handleDelete(selectedList.id, selectedList.name)}
                 className="flex items-center gap-1 text-xs text-stone-400 dark:text-stone-500 hover:text-red-600 dark:hover:text-red-400 transition cursor-pointer"

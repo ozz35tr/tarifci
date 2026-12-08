@@ -19,6 +19,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { user } = useAuth();
 
+  const [avatarError, setAvatarError] = React.useState(false);
+
+  React.useEffect(() => {
+    setAvatarError(false);
+  }, [user?.photoURL]);
+
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md border-b border-stone-200 dark:border-stone-800 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 md:gap-8">
@@ -95,11 +101,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="flex items-center gap-2 p-1.5 sm:px-3 sm:py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 transition cursor-pointer"
             title={user ? user.displayName : 'Giriş Yap'}
           >
-            {user?.photoURL ? (
+            {user?.photoURL && !avatarError ? (
               <img
                 src={user.photoURL}
                 alt={user.displayName}
                 referrerPolicy="no-referrer"
+                onError={() => setAvatarError(true)}
                 className="w-7 h-7 rounded-lg object-cover ring-1 ring-stone-200 dark:ring-stone-700"
               />
             ) : (
