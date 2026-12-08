@@ -5,43 +5,51 @@
   :root, [data-theme="light"], .theme-light {
     --bg-canvas: #fafaf9;
     --bg-surface: #ffffff;
-    --bg-subtle: #f5f5f4;
     --bg-card: #ffffff;
+    --bg-card-hover: #fcfbf9;
+    --bg-subtle: #f5f5f4;
+    --input-bg: #f5f5f4;
     --border-color: #e7e5e4;
     --border-subtle: #f5f5f4;
     --text-primary: #1c1917;
     --text-secondary: #44403c;
     --text-muted: #78716c;
-    --input-bg: #f5f5f4;
+    --table-header: #f5f5f4;
     --table-hover: #fff7ed;
   }
 
   [data-theme="dark"], .theme-dark {
-    --bg-canvas: #0c0a09;
-    --bg-surface: #1c1917;
-    --bg-subtle: #292524;
-    --bg-card: #1c1917;
-    --border-color: #292524;
-    --border-subtle: #1c1917;
-    --text-primary: #fafaf9;
-    --text-secondary: #e7e5e4;
-    --text-muted: #a8a29e;
-    --input-bg: #292524;
-    --table-hover: #292524;
+    /* Pure Pitch Black / Obsidian Dark (True OLED Night) */
+    --bg-canvas: #09090b;
+    --bg-surface: #121215;
+    --bg-card: #18181b;
+    --bg-card-hover: #202026;
+    --bg-subtle: #24242a;
+    --input-bg: #1c1c22;
+    --border-color: #27272a;
+    --border-subtle: #1f1f24;
+    --text-primary: #fafafa;
+    --text-secondary: #d4d4d8;
+    --text-muted: #a1a1aa;
+    --table-header: #141418;
+    --table-hover: #22222a;
   }
 
   [data-theme="grey"], .theme-grey {
-    --bg-canvas: #27272a;
-    --bg-surface: #1e1e24;
-    --bg-subtle: #3f3f46;
-    --bg-card: #1e1e24;
-    --border-color: #3f3f46;
-    --border-subtle: #27272a;
-    --text-primary: #f4f4f5;
-    --text-secondary: #e4e4e7;
-    --text-muted: #a1a1aa;
-    --input-bg: #27272a;
-    --table-hover: #3f3f46;
+    /* Medium Slate / Cool Graphite Grey (Noticeably Grey, Not Pitch Black) */
+    --bg-canvas: #334155;        /* slate-700: visible cool grey backdrop */
+    --bg-surface: #3b4759;       /* slate header & navigation */
+    --bg-card: #475569;          /* slate-600: distinct lighter slate card */
+    --bg-card-hover: #526177;
+    --bg-subtle: #2d3848;        /* subtle well */
+    --input-bg: #2d3848;
+    --border-color: #64748b;     /* slate-500: crisp silver/grey borders */
+    --border-subtle: #4e5d73;
+    --text-primary: #ffffff;     /* high contrast crisp white text */
+    --text-secondary: #f1f5f9;   /* slate-100 */
+    --text-muted: #cbd5e1;       /* slate-300 */
+    --table-header: #334155;
+    --table-hover: #526177;
   }
 
   body {
@@ -49,8 +57,135 @@
     color: var(--text-primary);
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
   }
+}
+
+/* ==========================================================================
+   THEME SPECIFIC OVERRIDES (KOYU VS GRİ)
+   ========================================================================== */
+
+/* KOYU (DARK) THEME: Deep Obsidian / Pitch Black */
+[data-theme="dark"] body,
+[data-theme="dark"] main,
+[data-theme="dark"] .min-h-screen {
+  background-color: #09090b !important;
+}
+
+[data-theme="dark"] header,
+[data-theme="dark"] footer,
+[data-theme="dark"] .md\:hidden.fixed.bottom-0 {
+  background-color: #121215 !important;
+  border-color: #27272a !important;
+}
+
+[data-theme="dark"] .dark\:bg-stone-950 {
+  background-color: #09090b !important;
+}
+
+[data-theme="dark"] .dark\:bg-stone-900,
+[data-theme="dark"] .dark\:bg-stone-900\/95,
+[data-theme="dark"] .dark\:bg-stone-900\/80,
+[data-theme="dark"] .dark\:bg-stone-900\/60 {
+  background-color: #18181b !important;
+}
+
+[data-theme="dark"] .dark\:bg-stone-800,
+[data-theme="dark"] .dark\:bg-stone-800\/40,
+[data-theme="dark"] .dark\:bg-stone-800\/50,
+[data-theme="dark"] .dark\:bg-stone-800\/70 {
+  background-color: #222228 !important;
+}
+
+[data-theme="dark"] .dark\:border-stone-800,
+[data-theme="dark"] .dark\:border-stone-700 {
+  border-color: #2e2e36 !important;
+}
+
+/* GRI (GREY) THEME: Modern Medium Slate / Graphite Grey */
+[data-theme="grey"] body,
+[data-theme="grey"] main,
+[data-theme="grey"] .min-h-screen {
+  background-color: #334155 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="grey"] header,
+[data-theme="grey"] footer,
+[data-theme="grey"] .md\:hidden.fixed.bottom-0 {
+  background-color: #3b4759 !important;
+  border-color: #64748b !important;
+}
+
+[data-theme="grey"] .dark\:bg-stone-950 {
+  background-color: #334155 !important;
+}
+
+[data-theme="grey"] .dark\:bg-stone-900,
+[data-theme="grey"] .dark\:bg-stone-900\/95,
+[data-theme="grey"] .dark\:bg-stone-900\/80,
+[data-theme="grey"] .dark\:bg-stone-900\/60 {
+  background-color: #475569 !important; /* Visible Slate Grey Card */
+}
+
+[data-theme="grey"] .dark\:bg-stone-800,
+[data-theme="grey"] .dark\:bg-stone-800\/40,
+[data-theme="grey"] .dark\:bg-stone-800\/50,
+[data-theme="grey"] .dark\:bg-stone-800\/70 {
+  background-color: #2d3848 !important; /* Well / pill background */
+}
+
+[data-theme="grey"] .dark\:border-stone-800,
+[data-theme="grey"] .dark\:border-stone-700 {
+  border-color: #64748b !important; /* Crisp silver border */
+}
+
+[data-theme="grey"] .dark\:divide-stone-800 > :not([hidden]) ~ :not([hidden]),
+[data-theme="grey"] .dark\:divide-stone-800 {
+  border-color: #64748b !important;
+}
+
+[data-theme="grey"] .dark\:text-stone-100 {
+  color: #ffffff !important;
+}
+
+[data-theme="grey"] .dark\:text-stone-200,
+[data-theme="grey"] .dark\:text-stone-300 {
+  color: #f1f5f9 !important;
+}
+
+[data-theme="grey"] .dark\:text-stone-400 {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="grey"] .dark\:text-stone-500 {
+  color: #94a3b8 !important;
+}
+
+[data-theme="grey"] input,
+[data-theme="grey"] textarea,
+[data-theme="grey"] select {
+  background-color: #2d3848 !important;
+  border-color: #64748b !important;
+  color: #ffffff !important;
+}
+
+[data-theme="grey"] input::placeholder,
+[data-theme="grey"] textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+[data-theme="grey"] table thead tr {
+  background-color: #3b4759 !important;
+  border-color: #64748b !important;
+}
+
+[data-theme="grey"] table tbody tr {
+  border-color: #55657d !important;
+}
+
+[data-theme="grey"] table tbody tr:hover {
+  background-color: #526177 !important;
 }
 
 .pb-safe {

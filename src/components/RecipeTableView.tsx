@@ -145,10 +145,10 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
               <th className="py-3 px-4 text-right">İşlemler / Bağlantı</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
+          <tbody className="divide-y divide-stone-100 dark:divide-stone-800 font-medium text-stone-700 dark:text-stone-200">
             {filteredRecipes.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-12 text-center text-stone-400">
+                <td colSpan={9} className="py-12 text-center text-stone-400 dark:text-stone-500">
                   Aramanızla eşleşen herhangi bir tarif bulunamadı.
                 </td>
               </tr>

@@ -53,8 +53,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // Update meta theme-color for mobile address bar
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
-      if (theme === 'dark') metaThemeColor.setAttribute('content', '#0c0a09');
-      else if (theme === 'grey') metaThemeColor.setAttribute('content', '#27272a');
+      if (theme === 'dark') metaThemeColor.setAttribute('content', '#09090b');
+      else if (theme === 'grey') metaThemeColor.setAttribute('content', '#334155');
       else metaThemeColor.setAttribute('content', '#ea580c');
     }
   }, [theme]);
