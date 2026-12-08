@@ -4,11 +4,20 @@ import {
   GoogleAuthProvider,
 } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+// User-provided Firebase configuration for project tarifci-5542b
+const firebaseConfig = {
+  apiKey: 'AIzaSyBQJwIqToEaOBBoSfYXOhlDWkpMaOXDCcw',
+  authDomain: 'tarifci-5542b.firebaseapp.com',
+  projectId: 'tarifci-5542b',
+  storageBucket: 'tarifci-5542b.firebasestorage.app',
+  messagingSenderId: '316085098034',
+  appId: '1:316085098034:web:a04507d7ad2df0a21d8e2b',
+  measurementId: 'G-2GFD0W0QJM',
+};
 
 // Initialize Firebase
 export const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = getFirestore(app);
 export const auth = getAuth(app);
 export const firebaseProjectId = firebaseConfig.projectId;
 

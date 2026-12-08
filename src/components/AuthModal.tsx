@@ -132,6 +132,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 </p>
               )}
 
+              {authErrorCode === 'auth/operation-not-allowed' && (
+                <p className="text-[11px] text-red-700/90 dark:text-red-300/90 leading-relaxed">
+                  Çözüm: Firebase Console&apos;da <strong className="font-semibold">{firebaseProjectId}</strong> &rarr; Authentication &rarr; Sign-in method bölümünden{' '}
+                  <strong className="font-semibold">Google</strong> sağlayıcısını etkinleştirin.
+                </p>
+              )}
+
               {authErrorCode !== 'auth/unauthorized-domain' &&
                 (authErrorCode === 'auth/popup-blocked' || isInIframe || isMobile) &&
                 typeof window !== 'undefined' && (
