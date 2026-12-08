@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRecipe(data) {
+      return data.title is string && data.title.size() <= 120 &&
+             data.sourceUrl is string && data.sourceUrl.size() <= 500 &&
+             data.sourcePlatform is string &&
+             data.authorId is string && data.authorId == request.auth.uid &&
+             data.likesCount is number &&
+             data.ratingCount is number &&
+             data.avgRating is number;
+    }
+
+    // Recipes collection
+    match /recipes/{recipeId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && isValidId(recipeId) && isValidRecipe(request.resource.data);
+      allow update: if isSignedIn() && isValidId(recipeId) && (
+        (resource.data.authorId == request.auth.uid && request.resource.data.authorId == request.auth.uid) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount', 'ratingSum', 'ratingCount', 'avgRating', 'commentsCount', 'updatedAt']))
+      );
+      allow delete: if isSignedIn() && isValidId(recipeId) && resource.data.authorId == request.auth.uid;
+
+      // Recipe Comments
+      match /comments/{commentId} {
+        allow get, list: if true;
+        allow create: if isSignedIn() && isValidId(commentId) &&
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.content is string &&
+          request.resource.data.content.size() >= 1 &&
+          request.resource.data.content.size() <= 500;
+        allow update: if isSignedIn() && resource.data.userId == request.auth.uid &&
+          request.resource.data.content is string &&
+          request.resource.data.content.size() >= 1 &&
+          request.resource.data.content.size() <= 500;
+        allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+      }
+
+      // Recipe Likes
+      match /likes/{userId} {
+        allow get, list: if true;
+        allow create, update, delete: if isSignedIn() && userId == request.auth.uid;
+      }
+
+      // Recipe Ratings
+      match /ratings/{userId} {
+        allow get, list: if true;
+        allow create, update: if isSignedIn() && userId == request.auth.uid &&
+          request.resource.data.score is number &&
+          request.resource.data.score >= 1 &&
+          request.resource.data.score <= 5;
+        allow delete: if isSignedIn() && userId == request.auth.uid;
+      }
+    }
+
+    // User Lists / Collections (e.g. "Denenmek Üzere", "Favoriler")
+    match /user_lists/{listId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(listId) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() > 0 &&
+        request.resource.data.name.size() <= 60;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // User Profiles
+    match /users/{userId} {
+      allow get: if true;
+      allow list: if isSignedIn();
+      allow create, update: if isSignedIn() && userId == request.auth.uid &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() <= 100;
+      allow delete: if false;
+    }
+
+    // Connection testing
+    match /test/connection {
+      allow get: if true;
+    }
+  }
+}

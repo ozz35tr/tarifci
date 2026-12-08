@@ -1,0 +1,371 @@
+import React, { useState } from 'react';
+import {
+  X,
+  Link as LinkIcon,
+  Upload,
+  Sparkles,
+  Image as ImageIcon,
+  Clock,
+  ChefHat,
+  Check,
+} from 'lucide-react';
+import { useRecipes } from '../context/RecipeContext';
+import { SocialPlatform, RecipeCategory } from '../types/recipe';
+import { detectPlatformFromUrl, getPlatformInfo, CATEGORY_LABELS } from '../utils/platformHelpers';
+
+interface AddRecipeModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+const PRESET_IMAGES = [
+  { label: 'San Sebastian Cheesecake', path: '/src/assets/images/recipe_san_sebastian_1796743050521.jpg' },
+  { label: 'Kremalı Butter Chicken', path: '/src/assets/images/recipe_butter_chicken_1796743050766.jpg' },
+  { label: 'Trüflü Mantarlı Makarna', path: '/src/assets/images/recipe_truffle_pasta_1796743051181.jpg' },
+  { label: 'Poşe Avokado Tost', path: '/src/assets/images/recipe_avocado_toast_1796743051712.jpg' },
+];
+
+export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose }) => {
+  const { addRecipe, userLists, toggleRecipeInList } = useRecipes();
+
+  const [title, setTitle] = useState('');
+  const [sourceUrl, setSourceUrl] = useState('');
+  const [sourcePlatform, setSourcePlatform] = useState<SocialPlatform>('instagram');
+  const [creatorHandle, setCreatorHandle] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [imagePreview, setImagePreview] = useState('');
+  const [category, setCategory] = useState<RecipeCategory>('ana_yemek');
+  const [prepTime, setPrepTime] = useState('30 dk');
+  const [difficulty, setDifficulty] = useState<'Kolay' | 'Orta' | 'Zor'>('Kolay');
+  const [description, setDescription] = useState('');
+  const [addToWishlist, setAddToWishlist] = useState(true);
+  const [loading, setLoading] = useState(false);
+
+  if (!isOpen) return null;
+
+  const handleUrlChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setSourceUrl(val);
+    const detected = detectPlatformFromUrl(val);
+    if (detected !== 'other') {
+      setSourcePlatform(detected);
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64 = reader.result as string;
+        setImagePreview(base64);
+        setImageUrl(base64);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSelectPresetImage = (path: string) => {
+    setImageUrl(path);
+    setImagePreview(path);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !sourceUrl.trim()) {
+      alert('Lütfen yemek adını ve sosyal medya linkini girin.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const recipeId = await addRecipe({
+        title: title.trim(),
+        sourceUrl: sourceUrl.trim(),
+        sourcePlatform,
+        creatorHandle: creatorHandle.trim() || undefined,
+        imageUrl: imageUrl || PRESET_IMAGES[0].path,
+        description: description.trim(),
+        category,
+        prepTime,
+        difficulty,
+        isPublic: true,
+      });
+
+      // Optionally add to wishlist list
+      if (addToWishlist) {
+        const wishlist = userLists.find((l) => l.name.includes('Denenmek') || l.id === 'list-wishlist');
+        if (wishlist) {
+          await toggleRecipeInList(wishlist.id, recipeId);
+        }
+      }
+
+      onClose();
+      // Reset form
+      setTitle('');
+      setSourceUrl('');
+      setCreatorHandle('');
+      setImageUrl('');
+      setImagePreview('');
+      setDescription('');
+    } catch (err) {
+      console.error('Error saving recipe:', err);
+      alert('Tarif kaydedilirken bir sorun oluştu.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const platformInfo = getPlatformInfo(sourcePlatform);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in duration-200">
+      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-stone-200 overflow-hidden my-8 max-h-[90vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-stone-50/70">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-orange-600 text-white flex items-center justify-center shadow-xs">
+              <ChefHat className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-stone-900">Sosyal Medya Tarifi Ekle</h2>
+              <p className="text-xs text-stone-500">Instagram, TikTok, YouTube veya web linkini kaydedin</p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-200/60 transition cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Form Body */}
+        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 text-xs text-stone-700">
+          {/* Step 1: Social Media Link & Platform */}
+          <div>
+            <label className="block text-xs font-semibold text-stone-900 mb-1.5">
+              Tarif Bağlantısı (URL) <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <LinkIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+              <input
+                type="url"
+                required
+                value={sourceUrl}
+                onChange={handleUrlChange}
+                placeholder="https://www.instagram.com/reel/... veya tiktok, youtube linki"
+                className="w-full pl-9 pr-32 py-2.5 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition"
+              />
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                <span className={`px-2 py-0.5 rounded-md font-semibold text-[10px] border ${platformInfo.badgeBg}`}>
+                  {platformInfo.name}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Platform Manual Select & Creator */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-stone-900 mb-1.5">Platform</label>
+              <select
+                value={sourcePlatform}
+                onChange={(e) => setSourcePlatform(e.target.value as SocialPlatform)}
+                className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+              >
+                <option value="instagram">Instagram</option>
+                <option value="tiktok">TikTok</option>
+                <option value="youtube">YouTube (Video / Shorts)</option>
+                <option value="facebook">Facebook</option>
+                <option value="pinterest">Pinterest</option>
+                <option value="x">X (Twitter)</option>
+                <option value="web">Web Blog / Web Sitesi</option>
+                <option value="other">Diğer</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-stone-900 mb-1.5">Paylaşan Şef / Hesap (İsteğe Bağlı)</label>
+              <input
+                type="text"
+                value={creatorHandle}
+                onChange={(e) => setCreatorHandle(e.target.value)}
+                placeholder="@tatliustasi veya Şef Adı"
+                className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+              />
+            </div>
+          </div>
+
+          {/* Dish Name */}
+          <div>
+            <label className="block text-xs font-semibold text-stone-900 mb-1.5">
+              Yemek / Tarif Adı <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Örn: San Sebastian Cheesecake, Fırında Kremalı Tavuk"
+              className="w-full px-3 py-2.5 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 font-medium text-stone-900 transition"
+            />
+          </div>
+
+          {/* Dish Image: File Upload / URL / Presets */}
+          <div>
+            <label className="block text-xs font-semibold text-stone-900 mb-1.5">Yemeğin Resmi</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+              {/* File upload from phone or computer */}
+              <label className="flex flex-col items-center justify-center border-2 border-dashed border-stone-300 rounded-2xl p-4 hover:border-orange-500 hover:bg-orange-50/30 transition cursor-pointer text-center">
+                <Upload className="w-5 h-5 text-orange-600 mb-1" />
+                <span className="font-semibold text-stone-800">Cihazdan Fotoğraf Yükle</span>
+                <span className="text-[10px] text-stone-400 mt-0.5">Galeriden veya Kameradan</span>
+                <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
+              </label>
+
+              {/* Or paste image URL */}
+              <div>
+                <input
+                  type="url"
+                  value={imageUrl}
+                  onChange={(e) => {
+                    setImageUrl(e.target.value);
+                    setImagePreview(e.target.value);
+                  }}
+                  placeholder="Veya görsel linkini yapıştırın (https://...)"
+                  className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 mb-2"
+                />
+                <p className="text-[11px] text-stone-500">Aşağıdaki hazır nefis fotoğraflardan da seçebilirsiniz:</p>
+                <div className="grid grid-cols-4 gap-1.5 mt-1.5">
+                  {PRESET_IMAGES.map((preset, idx) => (
+                    <button
+                      type="button"
+                      key={idx}
+                      onClick={() => handleSelectPresetImage(preset.path)}
+                      className={`relative aspect-square rounded-lg overflow-hidden border-2 transition cursor-pointer ${
+                        imageUrl === preset.path ? 'border-orange-600 ring-2 ring-orange-500/30' : 'border-stone-200 hover:border-stone-400'
+                      }`}
+                      title={preset.label}
+                    >
+                      <img src={preset.path} alt={preset.label} className="w-full h-full object-cover" />
+                      {imageUrl === preset.path && (
+                        <div className="absolute inset-0 bg-orange-600/30 flex items-center justify-center text-white">
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Selected image preview */}
+            {imagePreview && (
+              <div className="mt-2.5 flex items-center gap-3 p-2 bg-stone-50 rounded-xl border border-stone-200">
+                <img src={imagePreview} alt="Önizleme" className="w-12 h-12 object-cover rounded-lg" />
+                <div className="text-[11px] text-stone-600 truncate flex-1">Görsel seçildi</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImagePreview('');
+                    setImageUrl('');
+                  }}
+                  className="text-stone-400 hover:text-red-500 p-1"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Category & Prep Time & Difficulty */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-stone-900 mb-1">Kategori</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as RecipeCategory)}
+                className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:outline-none"
+              >
+                {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-stone-900 mb-1">Hazırlık Süresi</label>
+              <input
+                type="text"
+                value={prepTime}
+                onChange={(e) => setPrepTime(e.target.value)}
+                placeholder="Örn: 25 dk"
+                className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-stone-900 mb-1">Zorluk</label>
+              <select
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value as 'Kolay' | 'Orta' | 'Zor')}
+                className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:outline-none"
+              >
+                <option value="Kolay">Kolay</option>
+                <option value="Orta">Orta</option>
+                <option value="Zor">Zor</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Description & Notes */}
+          <div>
+            <label className="block text-xs font-semibold text-stone-900 mb-1">Tarif Notları / Püf Noktaları</label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Önemli malzemeler, pişirme derecesi veya tarifin özel sırları..."
+              className="w-full px-3 py-2 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+            />
+          </div>
+
+          {/* Checkbox: Add to wishlist */}
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="checkbox"
+              id="wishlist-check"
+              checked={addToWishlist}
+              onChange={(e) => setAddToWishlist(e.target.checked)}
+              className="w-4 h-4 text-orange-600 rounded-md border-stone-300 focus:ring-orange-500 cursor-pointer"
+            />
+            <label htmlFor="wishlist-check" className="text-xs text-stone-700 font-medium cursor-pointer">
+              Otomatik olarak <strong>"Denenmek Üzere (İstek Listesi)"</strong> koleksiyonuma da ekle
+            </label>
+          </div>
+
+          {/* Submit Buttons */}
+          <div className="pt-3 border-t border-stone-100 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-xl border border-stone-200 text-stone-700 hover:bg-stone-50 transition cursor-pointer font-medium"
+            >
+              Vazgeç
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-5 py-2.5 rounded-xl bg-orange-600 text-white font-semibold hover:bg-orange-700 transition shadow-sm cursor-pointer disabled:opacity-50"
+            >
+              {loading ? 'Kaydediliyor...' : 'Tarifi Defterime Kaydet'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,124 @@
+{
+  "entities": {
+    "Recipe": {
+      "title": "Recipe",
+      "description": "A bookmarked social media food recipe with platform link and details",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 120, "description": "Recipe title / dish name" },
+        "sourceUrl": { "type": "string", "maxLength": 500, "description": "URL to the original social media post" },
+        "sourcePlatform": { "type": "string", "enum": ["instagram", "tiktok", "youtube", "facebook", "pinterest", "x", "web", "other"], "description": "Social media platform" },
+        "creatorHandle": { "type": "string", "maxLength": 80, "description": "Creator social handle or chef name" },
+        "imageUrl": { "type": "string", "maxLength": 2048, "description": "Dish photo URL" },
+        "description": { "type": "string", "maxLength": 2000, "description": "Notes, recipe steps, or description" },
+        "category": { "type": "string", "enum": ["tatli", "ana_yemek", "corba", "kahvalti", "salata", "atistirmalik", "makarna", "diger"], "description": "Category" },
+        "prepTime": { "type": "string", "maxLength": 30, "description": "Preparation duration" },
+        "difficulty": { "type": "string", "enum": ["Kolay", "Orta", "Zor"], "description": "Recipe difficulty level" },
+        "authorId": { "type": "string", "maxLength": 128, "description": "UID of author who bookmarked" },
+        "authorName": { "type": "string", "maxLength": 100, "description": "Display name of author" },
+        "authorPhoto": { "type": "string", "maxLength": 1024, "description": "Avatar URL of author" },
+        "likesCount": { "type": "number", "description": "Total number of likes" },
+        "ratingSum": { "type": "number", "description": "Sum of all ratings" },
+        "ratingCount": { "type": "number", "description": "Total count of ratings" },
+        "avgRating": { "type": "number", "description": "Average rating from 1 to 5" },
+        "commentsCount": { "type": "number", "description": "Total comments count" },
+        "isPublic": { "type": "boolean", "description": "Whether visible in explore" },
+        "createdAt": { "type": "string", "description": "Server timestamp string" },
+        "updatedAt": { "type": "string", "description": "Server timestamp string" }
+      },
+      "required": ["title", "sourceUrl", "sourcePlatform", "authorId", "likesCount", "ratingCount", "avgRating"]
+    },
+    "UserList": {
+      "title": "UserList",
+      "description": "User created custom recipe collection / list",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "description": "Owner UID" },
+        "name": { "type": "string", "maxLength": 60, "description": "Name of the list" },
+        "description": { "type": "string", "maxLength": 200, "description": "Optional list description" },
+        "icon": { "type": "string", "maxLength": 30, "description": "Icon or emoji identifier" },
+        "recipeIds": { "type": "array", "description": "Array of recipe document IDs" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "description": "Update timestamp" }
+      },
+      "required": ["userId", "name", "recipeIds"]
+    },
+    "RecipeLike": {
+      "title": "RecipeLike",
+      "description": "User like record for a recipe",
+      "type": "object",
+      "properties": {
+        "recipeId": { "type": "string", "maxLength": 128, "description": "Target recipe ID" },
+        "userId": { "type": "string", "maxLength": 128, "description": "User UID who liked" },
+        "createdAt": { "type": "string", "description": "Timestamp when liked" }
+      },
+      "required": ["recipeId", "userId"]
+    },
+    "RecipeRating": {
+      "title": "RecipeRating",
+      "description": "User score rating (1-5 stars) for a recipe",
+      "type": "object",
+      "properties": {
+        "recipeId": { "type": "string", "maxLength": 128, "description": "Target recipe ID" },
+        "userId": { "type": "string", "maxLength": 128, "description": "User UID who rated" },
+        "userName": { "type": "string", "maxLength": 100, "description": "User display name" },
+        "score": { "type": "number", "description": "Star score between 1 and 5" },
+        "createdAt": { "type": "string", "description": "Timestamp when rated" }
+      },
+      "required": ["recipeId", "userId", "score"]
+    },
+    "RecipeComment": {
+      "title": "RecipeComment",
+      "description": "Comment or review on a recipe",
+      "type": "object",
+      "properties": {
+        "recipeId": { "type": "string", "maxLength": 128, "description": "Target recipe ID" },
+        "userId": { "type": "string", "maxLength": 128, "description": "User UID who commented" },
+        "userName": { "type": "string", "maxLength": 100, "description": "User display name" },
+        "userPhoto": { "type": "string", "maxLength": 1024, "description": "User avatar" },
+        "content": { "type": "string", "maxLength": 500, "description": "Comment text" },
+        "createdAt": { "type": "string", "description": "Timestamp when created" }
+      },
+      "required": ["recipeId", "userId", "userName", "content"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public user profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "description": "User UID" },
+        "displayName": { "type": "string", "maxLength": 100, "description": "Display Name" },
+        "photoURL": { "type": "string", "maxLength": 1024, "description": "Avatar URL" },
+        "bio": { "type": "string", "maxLength": 200, "description": "Short bio" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["uid", "displayName"]
+    }
+  },
+  "firestore": {
+    "/recipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/Recipe" },
+      "description": "Collection of social media recipes"
+    },
+    "/recipes/{recipeId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/RecipeComment" },
+      "description": "Comments and reviews subcollection on a recipe"
+    },
+    "/recipes/{recipeId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/RecipeLike" },
+      "description": "Likes on a recipe keyed by user UID"
+    },
+    "/recipes/{recipeId}/ratings/{userId}": {
+      "schema": { "$ref": "#/entities/RecipeRating" },
+      "description": "Ratings on a recipe keyed by user UID"
+    },
+    "/user_lists/{listId}": {
+      "schema": { "$ref": "#/entities/UserList" },
+      "description": "User saved collections and custom recipe lists"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile records"
+    }
+  }
+}
