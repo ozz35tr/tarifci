@@ -30,7 +30,8 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 md:gap-8">
         {/* Zone 1: Brand Wordmark (Single text element wordmark) */}
         <button
-          onClick={() => setCurrentTab('explore')}
+          onClick={() => window.location.reload()}
+          title="Sayfayı Yenile"
           className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100 whitespace-nowrap shrink-0 flex items-center gap-2 cursor-pointer"
         >
           <div className="w-8 h-8 rounded-lg bg-orange-600 flex items-center justify-center text-white shadow-xs">

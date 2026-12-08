@@ -124,7 +124,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 </button>
               )}
 
-              {(authErrorCode === 'auth/popup-blocked' || isInIframe || isMobile) &&
+              {authErrorCode === 'auth/unauthorized-domain' && typeof window !== 'undefined' && (
+                <p className="text-[11px] text-red-700/90 dark:text-red-300/90 leading-relaxed">
+                  Çözüm: Firebase Console &rarr; Authentication &rarr; Settings &rarr; Authorized domains bölümüne{' '}
+                  <strong className="font-semibold underline">{window.location.hostname}</strong> adresini ekleyin.
+                </p>
+              )}
+
+              {authErrorCode !== 'auth/unauthorized-domain' &&
+                (authErrorCode === 'auth/popup-blocked' || isInIframe || isMobile) &&
                 typeof window !== 'undefined' && (
                   <a
                     href={window.location.href}
