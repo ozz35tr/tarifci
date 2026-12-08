@@ -32,7 +32,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { CATEGORY_LABELS } from './utils/platformHelpers';
 
 function MainApp() {
-  const { user } = useAuth();
+  const { user, redirectFailed } = useAuth();
   const { recipes } = useRecipes();
 
   // Navigation tab: 'explore' | 'my-recipes' | 'table-view' | 'lists'
@@ -50,6 +50,12 @@ function MainApp() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [detailRecipe, setDetailRecipe] = useState<Recipe | null>(null);
   const [listTargetRecipe, setListTargetRecipe] = useState<Recipe | null>(null);
+
+  React.useEffect(() => {
+    if (redirectFailed) {
+      setIsAuthModalOpen(true);
+    }
+  }, [redirectFailed]);
 
   // Filter recipes according to active tab and filters
   const displayRecipes = recipes.filter((recipe) => {

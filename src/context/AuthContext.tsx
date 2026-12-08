@@ -1,9 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import {
   User,
-  GoogleAuthProvider,
   signInWithPopup,
-  signInWithCredential,
+  signInWithRedirect,
   browserPopupRedirectResolver,
   getRedirectResult,
   signOut as firebaseSignOut,
@@ -15,9 +14,12 @@ import { UserProfile } from '../types/recipe';
 
 export interface AuthActionResult {
   success: boolean;
+  redirecting?: boolean;
   error?: string;
   errorCode?: string;
 }
+
+export type GoogleSignInMode = 'auto' | 'popup' | 'redirect';
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -27,10 +29,9 @@ interface AuthContextType {
   authReady: boolean;
   authError: string | null;
   authErrorCode: string | null;
+  redirectFailed: boolean;
   clearAuthError: () => void;
-  reportAuthError: (message: string, code?: string) => void;
-  signInWithGoogle: () => Promise<AuthActionResult>;
-  signInWithGoogleCredential: (idToken: string) => Promise<AuthActionResult>;
+  signInWithGoogle: (mode?: GoogleSignInMode) => Promise<AuthActionResult>;
   signInAsDemoUser: (name?: string) => Promise<void>;
   signOut: () => Promise<void>;
   isDemoUser: boolean;
@@ -39,10 +40,21 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const LOCAL_STORAGE_DEMO_KEY = 'tarifbox_demo_user';
+const REDIRECT_PENDING_KEY = 'tariffci_auth_redirect_pending';
+
+function detectMobileDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+}
+
+function detectInIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.self !== window.top;
+}
 
 function getTurkishAuthErrorMessage(code?: string, rawMessage?: string): string {
   if (rawMessage && rawMessage.toLowerCase().includes('requested action is invalid')) {
-    return 'Mobil tarayıcı çerez/oturum kısıtlaması nedeniyle açılır pencere doğrulaması tamamlanamadı. Lütfen aşağıdaki doğrudan Google Giriş butonunu kullanın veya uygulamayı Chrome/Safari üzerinde açın.';
+    return 'Mobil tarayıcı pencere/çerez kısıtlaması nedeniyle oturum doğrulaması tamamlanamadı. Lütfen diğer giriş yöntemini deneyin veya uygulamayı Chrome/Safari üzerinde yeni sekmede açın.';
   }
 
   switch (code) {
@@ -51,7 +63,7 @@ function getTurkishAuthErrorMessage(code?: string, rawMessage?: string): string 
     case 'auth/cancelled-popup-request':
       return 'Giriş penceresi isteği yenilendi. Lütfen tekrar deneyin.';
     case 'auth/popup-blocked':
-      return 'Tarayıcınız Google açılır penceresini (popup) engelledi. Doğrudan Google butonunu kullanabilir veya açılır pencerelere izin verebilirsiniz.';
+      return 'Tarayıcınız açılır pencereyi (popup) engelledi. Yönlendirme ile giriş yapabilir veya açılır pencerelere izin verebilirsiniz.';
     case 'auth/unauthorized-domain':
       return `Bu alan adı (${typeof window !== 'undefined' ? window.location.hostname : ''}) Firebase Auth yetkili alan adları listesinde bulunmuyor.`;
     case 'auth/operation-not-allowed':
@@ -62,10 +74,8 @@ function getTurkishAuthErrorMessage(code?: string, rawMessage?: string): string 
       return 'Bu hesap yönetici tarafından devre dışı bırakılmış.';
     case 'auth/account-exists-with-different-credential':
       return 'Bu e-posta adresi farklı bir giriş yöntemiyle zaten kayıtlı.';
-    case 'auth/invalid-credential':
-      return 'Google kimlik doğrulama bilgisi geçersiz veya süresi dolmuş. Lütfen tekrar deneyin.';
     case 'auth/internal-error':
-      return 'Tarayıcı güvenlik/çerez kısıtlaması nedeniyle giriş tamamlanamadı. Doğrudan Google butonunu deneyebilirsiniz.';
+      return 'Tarayıcı güvenlik/çerez kısıtlaması nedeniyle giriş tamamlanamadı. Alternatif yöntemi deneyebilirsiniz.';
     default:
       return 'Google ile giriş yapılırken bir sorun oluştu. Lütfen tekrar deneyin.';
   }
@@ -125,15 +135,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isDemoUser, setIsDemoUser] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authErrorCode, setAuthErrorCode] = useState<string | null>(null);
+  const [redirectFailed, setRedirectFailed] = useState(false);
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
     setAuthErrorCode(null);
-  }, []);
-
-  const reportAuthError = useCallback((message: string, code?: string) => {
-    setAuthError(message);
-    setAuthErrorCode(code || null);
+    setRedirectFailed(false);
   }, []);
 
   useEffect(() => {
@@ -152,21 +159,61 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-    getRedirectResult(auth).catch((err) => {
-      if (err?.code && err.code !== 'auth/no-auth-event') {
-        console.warn('Redirect result error:', err);
-      }
-    });
+    const wasRedirectPending = sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1';
+
+    // Handle redirect return (crucial for mobile Google Sign-In)
+    getRedirectResult(auth, browserPopupRedirectResolver)
+      .then(async (result) => {
+        if (!isMounted) return;
+        sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+
+        if (result?.user) {
+          localStorage.removeItem(LOCAL_STORAGE_DEMO_KEY);
+          setIsDemoUser(false);
+          setFirebaseUser(result.user);
+          setAuthError(null);
+          setAuthErrorCode(null);
+          setRedirectFailed(false);
+          const profile = await syncUserProfileToFirestore(result.user);
+          if (isMounted) {
+            setUser(profile);
+          }
+        } else if (wasRedirectPending && !auth.currentUser) {
+          // Mobile browser privacy / ITP dropped third-party session storage during redirect
+          setAuthError(
+            'Mobil tarayıcınızın çerez/gizlilik koruması yönlendirme oturumunu engelledi. Lütfen aşağıdaki "Açılır Pencere ile Giriş" seçeneğini deneyin veya tarayıcıda üçüncü taraf çerezlerine izin verin.'
+          );
+          setAuthErrorCode('auth/redirect-blocked');
+          setRedirectFailed(true);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!isMounted) return;
+        sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+        const code =
+          typeof error === 'object' && error !== null && 'code' in error
+            ? String((error as { code?: unknown }).code)
+            : undefined;
+        if (code && code !== 'auth/no-auth-event') {
+          const rawMsg = error instanceof Error ? error.message : undefined;
+          console.error('Redirect result error:', code, error);
+          setAuthError(getTurkishAuthErrorMessage(code, rawMsg));
+          setAuthErrorCode(code);
+          setRedirectFailed(true);
+        }
+      });
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (!isMounted) return;
       setFirebaseUser(currentUser);
 
       if (currentUser) {
+        sessionStorage.removeItem(REDIRECT_PENDING_KEY);
         setIsDemoUser(false);
         localStorage.removeItem(LOCAL_STORAGE_DEMO_KEY);
         setAuthError(null);
         setAuthErrorCode(null);
+        setRedirectFailed(false);
 
         const profile = await syncUserProfileToFirestore(currentUser);
         if (isMounted) {
@@ -191,45 +238,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const signInWithGoogleCredential = useCallback(async (idToken: string): Promise<AuthActionResult> => {
+  const signInWithGoogle = useCallback(async (mode: GoogleSignInMode = 'auto'): Promise<AuthActionResult> => {
     setSigningIn(true);
     setAuthError(null);
     setAuthErrorCode(null);
+    setRedirectFailed(false);
 
-    try {
-      const credential = GoogleAuthProvider.credential(idToken);
-      const userCredential = await signInWithCredential(auth, credential);
-      if (userCredential.user) {
-        localStorage.removeItem(LOCAL_STORAGE_DEMO_KEY);
-        setIsDemoUser(false);
-        setFirebaseUser(userCredential.user);
-        const profile = await syncUserProfileToFirestore(userCredential.user);
-        setUser(profile);
-        return { success: true };
+    const isMobile = detectMobileDevice();
+    const isInIframe = detectInIframe();
+
+    // On mobile top-level browsers / PWAs, redirect avoids broken popup window.opener / action-invalid errors.
+    // Inside iframes or on desktop web, popup works cleanly.
+    const useRedirect =
+      mode === 'redirect' || (mode === 'auto' && isMobile && !isInIframe);
+
+    if (useRedirect) {
+      try {
+        sessionStorage.setItem(REDIRECT_PENDING_KEY, '1');
+        await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
+        return { success: true, redirecting: true };
+      } catch (error: unknown) {
+        sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+        const code =
+          typeof error === 'object' && error !== null && 'code' in error
+            ? String((error as { code?: unknown }).code)
+            : undefined;
+        const rawMsg = error instanceof Error ? error.message : undefined;
+        console.error('Google Redirect Sign-in failed:', code, error);
+        const message = getTurkishAuthErrorMessage(code, rawMsg);
+        setAuthError(message);
+        setAuthErrorCode(code || null);
+        setSigningIn(false);
+        return { success: false, error: message, errorCode: code };
       }
-      const fallbackError = 'Google oturum bilgisi alınamadı. Lütfen tekrar deneyin.';
-      setAuthError(fallbackError);
-      return { success: false, error: fallbackError };
-    } catch (error: unknown) {
-      const code =
-        typeof error === 'object' && error !== null && 'code' in error
-          ? String((error as { code?: unknown }).code)
-          : undefined;
-      const rawMsg = error instanceof Error ? error.message : undefined;
-      console.error('Google credential sign-in failed:', code, error);
-      const message = getTurkishAuthErrorMessage(code, rawMsg);
-      setAuthError(message);
-      setAuthErrorCode(code || null);
-      return { success: false, error: message, errorCode: code };
-    } finally {
-      setSigningIn(false);
     }
-  }, []);
-
-  const signInWithGoogle = useCallback(async (): Promise<AuthActionResult> => {
-    setSigningIn(true);
-    setAuthError(null);
-    setAuthErrorCode(null);
 
     try {
       const credential = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
@@ -250,7 +292,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ? String((error as { code?: unknown }).code)
           : undefined;
       const rawMsg = error instanceof Error ? error.message : undefined;
-      console.error('Google Sign-in failed:', code, error);
+      console.error('Google Popup Sign-in failed:', code, error);
       const message = getTurkishAuthErrorMessage(code, rawMsg);
       setAuthError(message);
       setAuthErrorCode(code || null);
@@ -263,6 +305,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signInAsDemoUser = async (name: string = 'Zeynep Kaya') => {
     setAuthError(null);
     setAuthErrorCode(null);
+    setRedirectFailed(false);
 
     if (auth.currentUser) {
       try {
@@ -289,18 +332,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     setAuthError(null);
     setAuthErrorCode(null);
+    setRedirectFailed(false);
+    sessionStorage.removeItem(REDIRECT_PENDING_KEY);
     localStorage.removeItem(LOCAL_STORAGE_DEMO_KEY);
     setUser(null);
     setIsDemoUser(false);
     setFirebaseUser(null);
-
-    // Clear Google One Tap auto-select state if loaded
-    try {
-      const gsi = (window as unknown as { google?: { accounts?: { id?: { disableAutoSelect?: () => void } } } }).google;
-      gsi?.accounts?.id?.disableAutoSelect?.();
-    } catch {
-      // ignore
-    }
 
     if (auth.currentUser) {
       try {
@@ -321,10 +358,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         authReady,
         authError,
         authErrorCode,
+        redirectFailed,
         clearAuthError,
-        reportAuthError,
         signInWithGoogle,
-        signInWithGoogleCredential,
         signInAsDemoUser,
         signOut,
         isDemoUser,

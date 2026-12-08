@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
   X,
   LogOut,
@@ -9,46 +9,8 @@ import {
   ExternalLink,
   Smartphone,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
-import { googleClientId } from '../lib/firebase';
+import { useAuth, GoogleSignInMode } from '../context/AuthContext';
 import { ThemeSelector } from './ThemeSelector';
-
-interface GoogleAccountsId {
-  initialize: (config: {
-    client_id: string;
-    callback: (response: { credential?: string; select_by?: string }) => void;
-    ux_mode?: 'popup' | 'redirect';
-    use_fedcm_for_prompt?: boolean;
-    use_fedcm_for_button?: boolean;
-    context?: 'signin' | 'signup' | 'use';
-    auto_select?: boolean;
-    itp_support?: boolean;
-  }) => void;
-  renderButton: (
-    parent: HTMLElement,
-    options: {
-      type?: 'standard' | 'icon';
-      theme?: 'outline' | 'filled_blue' | 'filled_black';
-      size?: 'large' | 'medium' | 'small';
-      text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
-      shape?: 'rectangular' | 'pill' | 'circle' | 'square';
-      logo_alignment?: 'left' | 'center';
-      width?: number | string;
-      locale?: string;
-    }
-  ) => void;
-}
-
-declare global {
-  interface Window {
-    google?: {
-      accounts?: {
-        id?: GoogleAccountsId;
-      };
-    };
-  }
-}
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -59,20 +21,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
   const {
     user,
     signInWithGoogle,
-    signInWithGoogleCredential,
     signInAsDemoUser,
     signOut,
     signingIn,
     authError,
     authErrorCode,
     clearAuthError,
-    reportAuthError,
     isDemoUser,
   } = useAuth();
-  const { theme } = useTheme();
 
-  const googleBtnRef = useRef<HTMLDivElement | null>(null);
-  const [gisReady, setGisReady] = useState(false);
+  if (!isOpen) return null;
 
   const isMobile =
     typeof navigator !== 'undefined' &&
@@ -84,91 +42,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
   const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
 
-  useEffect(() => {
-    if (isOpen) {
-      clearAuthError();
-    }
-  }, [isOpen, clearAuthError]);
+  const handleClose = () => {
+    clearAuthError();
+    onClose();
+  };
 
-  // Mount Google Identity Services button (bypasses cross-origin /__/auth/handler on mobile)
-  useEffect(() => {
-    if (!isOpen || !googleClientId) {
-      setGisReady(false);
-      return;
-    }
-    if (user && !isDemoUser) return;
-
-    let cancelled = false;
-    let pollTimer: number | undefined;
-
-    const tryInitGis = () => {
-      if (cancelled) return false;
-      const gsiId = window.google?.accounts?.id;
-      const container = googleBtnRef.current;
-      if (!gsiId || !container) return false;
-
-      try {
-        gsiId.initialize({
-          client_id: googleClientId,
-          ux_mode: 'popup',
-          use_fedcm_for_prompt: true,
-          use_fedcm_for_button: true,
-          itp_support: true,
-          context: 'signin',
-          callback: async (response) => {
-            if (response?.credential) {
-              const res = await signInWithGoogleCredential(response.credential);
-              if (res.success) {
-                onClose();
-              }
-            } else {
-              reportAuthError('Google kimlik doğrulama yanıtı alınamadı. Lütfen tekrar deneyin.');
-            }
-          },
-        });
-
-        container.innerHTML = '';
-        const btnWidth = Math.min(320, Math.max(240, container.clientWidth || 300));
-        gsiId.renderButton(container, {
-          type: 'standard',
-          theme: theme === 'light' ? 'outline' : 'filled_black',
-          size: 'large',
-          text: 'continue_with',
-          shape: 'pill',
-          logo_alignment: 'center',
-          width: btnWidth,
-          locale: 'tr',
-        });
-        setGisReady(true);
-        return true;
-      } catch (err) {
-        console.warn('GIS init failed:', err);
-        setGisReady(false);
-        return false;
-      }
-    };
-
-    if (!tryInitGis()) {
-      let attempts = 0;
-      pollTimer = window.setInterval(() => {
-        attempts += 1;
-        if (tryInitGis() || attempts >= 25) {
-          if (pollTimer) window.clearInterval(pollTimer);
-        }
-      }, 150);
-    }
-
-    return () => {
-      cancelled = true;
-      if (pollTimer) window.clearInterval(pollTimer);
-    };
-  }, [isOpen, user, isDemoUser, theme, signInWithGoogleCredential, onClose, reportAuthError]);
-
-  if (!isOpen) return null;
-
-  const handlePopupGoogleLogin = async () => {
-    const result = await signInWithGoogle();
-    if (result.success) {
+  const handleGoogleLogin = async (mode: GoogleSignInMode = 'auto') => {
+    const result = await signInWithGoogle(mode);
+    if (result.success && !result.redirecting) {
       onClose();
     }
   };
@@ -196,7 +77,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
             </h3>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="p-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -231,17 +112,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
               <p className="leading-relaxed">{authError}</p>
             </div>
-            {(authErrorCode === 'auth/popup-blocked' || isInIframe || isMobile) && typeof window !== 'undefined' && (
-              <a
-                href={window.location.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-red-600 text-white font-semibold text-[11px] hover:bg-red-700 transition"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Uygulamayı Yeni Sekmede Aç</span>
-              </a>
-            )}
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              {(authErrorCode === 'auth/redirect-blocked' || isInIframe) && (
+                <button
+                  type="button"
+                  onClick={() => handleGoogleLogin('popup')}
+                  disabled={signingIn}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-stone-800 dark:bg-stone-700 text-white font-semibold text-[11px] hover:bg-stone-900 transition cursor-pointer"
+                >
+                  <span>Açılır Pencere (Popup) ile Dene</span>
+                </button>
+              )}
+
+              {(authErrorCode === 'auth/popup-blocked' || isInIframe || isMobile) &&
+                typeof window !== 'undefined' && (
+                  <a
+                    href={window.location.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-red-600 text-white font-semibold text-[11px] hover:bg-red-700 transition"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Yeni Sekmede Aç</span>
+                  </a>
+                )}
+            </div>
           </div>
         )}
 
@@ -279,33 +174,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
             {/* Upgrade from Demo to Google directly */}
             {isDemoUser && (
-              <div className="space-y-2">
-                {googleClientId && (
-                  <div className={gisReady ? 'flex justify-center' : 'hidden'}>
-                    <div ref={googleBtnRef} className="w-full flex justify-center min-h-[40px]" />
-                  </div>
+              <button
+                onClick={() => handleGoogleLogin('auto')}
+                disabled={signingIn}
+                className="w-full py-2.5 px-4 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-50 dark:hover:bg-stone-700 font-semibold text-xs text-stone-800 dark:text-stone-200 flex items-center justify-center gap-2.5 shadow-xs transition cursor-pointer disabled:opacity-60"
+              >
+                {signingIn ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
+                    <span>Google'a bağlanılıyor...</span>
+                  </>
+                ) : (
+                  <>
+                    <GoogleIcon />
+                    <span>Google Hesabı ile Bağlan</span>
+                  </>
                 )}
-
-                {(!isMobile || !gisReady) && (
-                  <button
-                    onClick={handlePopupGoogleLogin}
-                    disabled={signingIn}
-                    className="w-full py-2.5 px-4 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-50 dark:hover:bg-stone-700 font-semibold text-xs text-stone-800 dark:text-stone-200 flex items-center justify-center gap-2.5 shadow-xs transition cursor-pointer disabled:opacity-60"
-                  >
-                    {signingIn ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
-                        <span>Google'a bağlanılıyor...</span>
-                      </>
-                    ) : (
-                      <>
-                        <GoogleIcon />
-                        <span>Google Hesabı ile Bağlan</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
+              </button>
             )}
 
             {/* 3-Option Theme Switcher in Profile */}
@@ -334,49 +219,34 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               <ThemeSelector compact={false} />
             </div>
 
-            {/* Google Identity Services Direct Sign-in (Mobile-first, avoids cross-origin /__/auth/handler errors) */}
-            <div className="space-y-2.5">
-              {googleClientId && (
-                <div className={gisReady ? 'flex flex-col items-center gap-1.5' : 'hidden'}>
-                  <div ref={googleBtnRef} className="w-full flex justify-center min-h-[42px]" />
-                  {signingIn && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-orange-600 dark:text-orange-400 font-medium">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Oturum açılıyor...</span>
-                    </div>
-                  )}
-                </div>
-              )}
+            {/* Unified Google Sign-In Button */}
+            <div className="space-y-2">
+              <button
+                onClick={() => handleGoogleLogin('auto')}
+                disabled={signingIn}
+                className="w-full py-2.5 px-4 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-50 dark:hover:bg-stone-700 font-semibold text-xs text-stone-800 dark:text-stone-200 flex items-center justify-center gap-2.5 shadow-xs transition cursor-pointer active:scale-98 disabled:opacity-60 disabled:cursor-wait"
+              >
+                {signingIn ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
+                    <span>Google'a bağlanılıyor...</span>
+                  </>
+                ) : (
+                  <>
+                    <GoogleIcon />
+                    <span>Google ile Giriş Yap</span>
+                  </>
+                )}
+              </button>
 
-              {/* Standard Firebase Popup Button (Primary on Desktop / Fallback on Mobile) */}
-              {(!isMobile || !gisReady) && (
-                <button
-                  onClick={handlePopupGoogleLogin}
-                  disabled={signingIn}
-                  className="w-full py-2.5 px-4 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-50 dark:hover:bg-stone-700 font-semibold text-xs text-stone-800 dark:text-stone-200 flex items-center justify-center gap-2.5 shadow-xs transition cursor-pointer active:scale-98 disabled:opacity-60 disabled:cursor-wait"
-                >
-                  {signingIn ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
-                      <span>Google'a bağlanılıyor...</span>
-                    </>
-                  ) : (
-                    <>
-                      <GoogleIcon />
-                      <span>{gisReady ? 'Tarayıcı Penceresi ile Google Girişi' : 'Google ile Giriş Yap'}</span>
-                    </>
-                  )}
-                </button>
-              )}
-
-              {isMobile && gisReady && (
+              {isMobile && !isInIframe && (
                 <button
                   type="button"
-                  onClick={handlePopupGoogleLogin}
+                  onClick={() => handleGoogleLogin('popup')}
                   disabled={signingIn}
-                  className="w-full text-center text-[11px] text-stone-500 dark:text-stone-400 hover:text-orange-600 dark:hover:text-orange-400 underline-offset-2 hover:underline transition cursor-pointer py-1"
+                  className="w-full text-center text-[11px] text-stone-500 dark:text-stone-400 hover:text-orange-600 dark:hover:text-orange-400 underline-offset-2 hover:underline transition cursor-pointer py-0.5"
                 >
-                  Alternatif pencere ile giriş yap
+                  Alternatif: Açılır pencere (popup) ile giriş yap
                 </button>
               )}
             </div>
