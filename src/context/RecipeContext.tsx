@@ -8,6 +8,7 @@ import {
   deleteDoc,
   query,
   where,
+  orderBy,
   limit,
   increment,
 } from 'firebase/firestore';
@@ -57,6 +58,16 @@ const LOCAL_STORAGE_LISTS = 'tarifbox_lists_cache';
 const LOCAL_STORAGE_LIKES = 'tarifbox_user_likes';
 const LOCAL_STORAGE_RATINGS = 'tarifbox_user_ratings';
 const LOCAL_STORAGE_COMMENTS = 'tarifbox_recipe_comments';
+
+function stripUndefined<T extends object>(obj: T): T {
+  const cleaned: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned as T;
+}
 
 function buildDefaultLists(ownerId: string): UserList[] {
   const suffix = ownerId === 'default' ? '' : `-${ownerId.slice(0, 12)}`;
@@ -127,10 +138,13 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     localStorage.setItem(LOCAL_STORAGE_RATINGS, JSON.stringify(userRatings));
   }, [userRatings]);
 
+  // Helper: Check if a real authenticated Firebase user is active
+  const activeFirebaseUid = firebaseUser?.uid || null;
+
   // Fetch Recipes from Firestore (combine with starter recipes so feed is never empty)
   const refreshRecipes = useCallback(async () => {
     try {
-      const q = query(collection(db, 'recipes'), limit(60));
+      const q = query(collection(db, 'recipes'), orderBy('createdAt', 'desc'), limit(80));
       const snapshot = await getDocs(q);
 
       if (!snapshot.empty) {
@@ -151,6 +165,23 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   useEffect(() => {
     refreshRecipes();
+  }, [refreshRecipes, activeFirebaseUid]);
+
+  // Refresh recipes when returning to app/tab so cross-device additions appear automatically
+  useEffect(() => {
+    let lastFetch = Date.now();
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetch > 15000) {
+        lastFetch = Date.now();
+        refreshRecipes();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+    };
   }, [refreshRecipes]);
 
   // Load or initialize the authenticated Google user's custom lists from Firestore
@@ -169,7 +200,7 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const defaults = buildDefaultLists(uid);
           setUserLists(defaults);
           for (const list of defaults) {
-            await setDoc(doc(db, 'user_lists', list.id), list);
+            await setDoc(doc(db, 'user_lists', list.id), stripUndefined(list));
           }
         } else {
           const fetched: UserList[] = [];
@@ -186,9 +217,6 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       active = false;
     };
   }, [authReady, firebaseUser]);
-
-  // Helper: Check if a real authenticated Firebase user is active
-  const activeFirebaseUid = firebaseUser?.uid || null;
 
   // Add Recipe
   const addRecipe = async (
@@ -210,10 +238,11 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const authorName = (user?.displayName || firebaseUser?.displayName || 'Misafir Kullanıcı').slice(0, 100);
     const authorPhoto = user?.photoURL || firebaseUser?.photoURL || undefined;
 
-    const newRecipe: Recipe = {
+    const newRecipe: Recipe = stripUndefined({
       ...recipeData,
       title: recipeData.title.slice(0, 120),
       sourceUrl: recipeData.sourceUrl.slice(0, 500),
+      creatorHandle: recipeData.creatorHandle?.trim() ? recipeData.creatorHandle.trim().slice(0, 80) : undefined,
       description: (recipeData.description || '').slice(0, 2000),
       id,
       authorId,
@@ -225,19 +254,35 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       avgRating: 0,
       commentsCount: 0,
       createdAt: new Date().toISOString(),
-    };
+    });
 
-    // Update local state immediately for instant feedback
-    setRecipes((prev) => [newRecipe, ...prev]);
-
-    // Persist to Firestore only when authenticated with Firebase Auth
+    // Persist to Firestore when authenticated with Google / Firebase Auth
     if (activeFirebaseUid) {
+      if (newRecipe.imageUrl && newRecipe.imageUrl.length > 750000) {
+        throw new Error('Seçtiğiniz görsel boyutu çok büyük. Lütfen daha küçük bir fotoğraf seçin.');
+      }
       try {
         await setDoc(doc(db, 'recipes', id), newRecipe);
-      } catch (err) {
-        console.warn('Failed to sync new recipe to Firestore (saved locally):', err);
+      } catch (err: unknown) {
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code)
+            : '';
+        if (code === 'permission-denied') {
+          throw new Error(
+            'Firestore yazma izni reddedildi. Firebase Console → Firestore Database → Rules kurallarının yayınlandığından emin olun.'
+          );
+        }
+        throw new Error(
+          err instanceof Error && err.message
+            ? `Buluta kaydedilemedi: ${err.message}`
+            : 'Tarif buluta kaydedilirken bir hata oluştu.'
+        );
       }
     }
+
+    // Update local state after cloud write succeeds (or immediately in local/demo mode)
+    setRecipes((prev) => [newRecipe, ...prev]);
 
     return id;
   };
@@ -372,7 +417,7 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const trimmed = content.trim().slice(0, 500);
     if (!trimmed) return;
     const commentId = 'com-' + Date.now().toString(36);
-    const newComment: RecipeComment = {
+    const newComment: RecipeComment = stripUndefined({
       id: commentId,
       recipeId,
       userId: activeFirebaseUid || user?.uid || 'guest-user',
@@ -380,7 +425,7 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       userPhoto: user?.photoURL || firebaseUser?.photoURL || undefined,
       content: trimmed,
       createdAt: new Date().toISOString(),
-    };
+    });
 
     const existingCommentsStr = localStorage.getItem(`${LOCAL_STORAGE_COMMENTS}_${recipeId}`);
     const existingComments: RecipeComment[] = existingCommentsStr ? JSON.parse(existingCommentsStr) : [];
@@ -463,15 +508,15 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const createCustomList = async (name: string, description?: string, icon?: string): Promise<string> => {
     const listId = 'list-' + Date.now().toString(36);
     const ownerId = activeFirebaseUid || user?.uid || 'default';
-    const newList: UserList = {
+    const newList: UserList = stripUndefined({
       id: listId,
       userId: ownerId,
       name: name.trim().slice(0, 60),
-      description: description?.trim().slice(0, 200),
+      description: description?.trim() ? description.trim().slice(0, 200) : undefined,
       icon: (icon || 'FolderHeart').slice(0, 30),
       recipeIds: [],
       createdAt: new Date().toISOString(),
-    };
+    });
 
     setUserLists((prev) => [newList, ...prev]);
 
@@ -522,12 +567,12 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       try {
         await setDoc(
           doc(db, 'user_lists', listId),
-          {
+          stripUndefined({
             ...targetList,
             userId: activeFirebaseUid,
             recipeIds: nextIds,
             updatedAt: new Date().toISOString(),
-          },
+          }),
           { merge: true }
         );
       } catch (err) {

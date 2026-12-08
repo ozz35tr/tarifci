@@ -420,6 +420,7 @@ function MainApp() {
       <AddRecipeModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
+        onOpenAuthModal={() => setIsAuthModalOpen(true)}
       />
 
       <RecipeDetailModal

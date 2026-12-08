@@ -3,19 +3,20 @@ import {
   X,
   Link as LinkIcon,
   Upload,
-  Sparkles,
-  Image as ImageIcon,
-  Clock,
   ChefHat,
   Check,
+  AlertCircle,
+  LogIn,
 } from 'lucide-react';
 import { useRecipes } from '../context/RecipeContext';
+import { useAuth } from '../context/AuthContext';
 import { SocialPlatform, RecipeCategory } from '../types/recipe';
 import { detectPlatformFromUrl, getPlatformInfo, CATEGORY_LABELS } from '../utils/platformHelpers';
 
 interface AddRecipeModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onOpenAuthModal?: () => void;
 }
 
 const PRESET_IMAGES = [
@@ -25,8 +26,80 @@ const PRESET_IMAGES = [
   { label: 'Poşe Avokado Tost', path: '/src/assets/images/recipe_avocado_toast_1796743051712.jpg' },
 ];
 
-export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose }) => {
+function encodeCanvasHighQuality(canvas: HTMLCanvasElement, quality: number): string {
+  const webp = canvas.toDataURL('image/webp', quality);
+  if (webp.startsWith('data:image/webp')) {
+    return webp;
+  }
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
+async function compressImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Fotoğraf okunamadı.'));
+    reader.onload = () => {
+      const dataUrl = reader.result as string;
+      const img = new Image();
+      img.onerror = () => resolve(dataUrl);
+      img.onload = () => {
+        const targetMaxBytes = 380000;
+        const hardMaxBytes = 550000;
+        const dimensions = [1280, 1080, 900];
+        const qualities = [0.86, 0.78, 0.7];
+
+        let bestResult = dataUrl;
+
+        for (const maxDim of dimensions) {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(dataUrl);
+            return;
+          }
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, width, height);
+
+          for (const q of qualities) {
+            const candidate = encodeCanvasHighQuality(canvas, q);
+            bestResult = candidate;
+            if (candidate.length <= targetMaxBytes) {
+              resolve(candidate);
+              return;
+            }
+          }
+
+          if (bestResult.length <= hardMaxBytes) {
+            resolve(bestResult);
+            return;
+          }
+        }
+
+        resolve(bestResult);
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose, onOpenAuthModal }) => {
   const { addRecipe, userLists, toggleRecipeInList } = useRecipes();
+  const { firebaseUser } = useAuth();
 
   const [title, setTitle] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
@@ -40,6 +113,7 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose 
   const [description, setDescription] = useState('');
   const [addToWishlist, setAddToWishlist] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -52,16 +126,17 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose 
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64 = reader.result as string;
-        setImagePreview(base64);
-        setImageUrl(base64);
-      };
-      reader.readAsDataURL(file);
+      try {
+        setErrorMsg(null);
+        const compressed = await compressImageFile(file);
+        setImagePreview(compressed);
+        setImageUrl(compressed);
+      } catch {
+        setErrorMsg('Fotoğraf işlenirken bir hata oluştu.');
+      }
     }
   };
 
@@ -72,8 +147,10 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
+
     if (!title.trim() || !sourceUrl.trim()) {
-      alert('Lütfen yemek adını ve sosyal medya linkini girin.');
+      setErrorMsg('Lütfen yemek adını ve sosyal medya linkini girin.');
       return;
     }
 
@@ -94,9 +171,13 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose 
 
       // Optionally add to wishlist list
       if (addToWishlist) {
-        const wishlist = userLists.find((l) => l.name.includes('Denenmek') || l.id === 'list-wishlist');
+        const wishlist = userLists.find((l) => l.name.includes('Denenmek') || l.id.startsWith('list-wishlist'));
         if (wishlist) {
-          await toggleRecipeInList(wishlist.id, recipeId);
+          try {
+            await toggleRecipeInList(wishlist.id, recipeId);
+          } catch (listErr) {
+            console.warn('Wishlist sync warning:', listErr);
+          }
         }
       }
 
@@ -108,9 +189,14 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose 
       setImageUrl('');
       setImagePreview('');
       setDescription('');
+      setErrorMsg(null);
     } catch (err) {
       console.error('Error saving recipe:', err);
-      alert('Tarif kaydedilirken bir sorun oluştu.');
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Tarif buluta kaydedilirken bir sorun oluştu. Bağlantınızı ve giriş durumunuzu kontrol edin.';
+      setErrorMsg(message);
     } finally {
       setLoading(false);
     }
@@ -142,6 +228,36 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose 
 
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 text-xs text-stone-700 dark:text-stone-300">
+          {!firebaseUser && (
+            <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-200 flex items-center justify-between gap-3">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <p className="text-[11px] leading-relaxed">
+                  Google hesabıyla giriş yapmadığınız için ekleyeceğiniz tarif yalnızca bu cihazda saklanır; diğer cihazlardan görünmesi için giriş yapın.
+                </p>
+              </div>
+              {onOpenAuthModal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAuthModal();
+                  }}
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 text-white font-semibold text-[11px] hover:bg-amber-700 transition cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Giriş Yap</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/70 text-red-700 dark:text-red-300 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+              <p className="text-[11px] leading-relaxed">{errorMsg}</p>
+            </div>
+          )}
           {/* Step 1: Social Media Link & Platform */}
           <div>
             <label className="block text-xs font-semibold text-stone-900 dark:text-stone-100 mb-1.5">
