@@ -10,6 +10,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 export const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+export const firebaseProjectId = firebaseConfig.projectId;
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.addScope('profile');

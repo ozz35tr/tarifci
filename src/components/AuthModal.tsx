@@ -10,6 +10,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import { useAuth, GoogleSignInMode } from '../context/AuthContext';
+import { firebaseProjectId } from '../lib/firebase';
 import { ThemeSelector } from './ThemeSelector';
 
 interface AuthModalProps {
@@ -126,7 +127,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
               {authErrorCode === 'auth/unauthorized-domain' && typeof window !== 'undefined' && (
                 <p className="text-[11px] text-red-700/90 dark:text-red-300/90 leading-relaxed">
-                  Çözüm: Firebase Console &rarr; Authentication &rarr; Settings &rarr; Authorized domains bölümüne{' '}
+                  Çözüm: Firebase Console&apos;da <strong className="font-semibold">{firebaseProjectId}</strong> projesini seçip Authentication &rarr; Settings &rarr; Authorized domains bölümüne{' '}
                   <strong className="font-semibold underline">{window.location.hostname}</strong> adresini ekleyin.
                 </p>
               )}
