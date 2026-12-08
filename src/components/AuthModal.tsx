@@ -114,14 +114,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               <p className="leading-relaxed">{authError}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              {(authErrorCode === 'auth/redirect-blocked' || isInIframe) && (
+              {authErrorCode === 'auth/popup-blocked' && (
                 <button
                   type="button"
-                  onClick={() => handleGoogleLogin('popup')}
+                  onClick={() => handleGoogleLogin('redirect')}
                   disabled={signingIn}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-stone-800 dark:bg-stone-700 text-white font-semibold text-[11px] hover:bg-stone-900 transition cursor-pointer"
                 >
-                  <span>Açılır Pencere (Popup) ile Dene</span>
+                  <span>Yönlendirme ile Giriş Dene</span>
                 </button>
               )}
 
@@ -254,17 +254,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                   </>
                 )}
               </button>
-
-              {isMobile && !isInIframe && (
-                <button
-                  type="button"
-                  onClick={() => handleGoogleLogin('popup')}
-                  disabled={signingIn}
-                  className="w-full text-center text-[11px] text-stone-500 dark:text-stone-400 hover:text-orange-600 dark:hover:text-orange-400 underline-offset-2 hover:underline transition cursor-pointer py-0.5"
-                >
-                  Alternatif: Açılır pencere (popup) ile giriş yap
-                </button>
-              )}
             </div>
 
             <div className="relative flex items-center justify-center">

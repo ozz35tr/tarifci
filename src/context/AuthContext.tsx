@@ -42,16 +42,6 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const LOCAL_STORAGE_DEMO_KEY = 'tarifbox_demo_user';
 const REDIRECT_PENDING_KEY = 'tariffci_auth_redirect_pending';
 
-function detectMobileDevice(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-}
-
-function detectInIframe(): boolean {
-  if (typeof window === 'undefined') return false;
-  return window.self !== window.top;
-}
-
 function getTurkishAuthErrorMessage(code?: string, rawMessage?: string): string {
   if (rawMessage && rawMessage.toLowerCase().includes('requested action is invalid')) {
     return 'Mobil tarayıcı pencere/çerez kısıtlaması nedeniyle oturum doğrulaması tamamlanamadı. Lütfen diğer giriş yöntemini deneyin veya uygulamayı Chrome/Safari üzerinde yeni sekmede açın.';
@@ -244,13 +234,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthErrorCode(null);
     setRedirectFailed(false);
 
-    const isMobile = detectMobileDevice();
-    const isInIframe = detectInIframe();
-
-    // On mobile top-level browsers / PWAs, redirect avoids broken popup window.opener / action-invalid errors.
-    // Inside iframes or on desktop web, popup works cleanly.
-    const useRedirect =
-      mode === 'redirect' || (mode === 'auto' && isMobile && !isInIframe);
+    // Default to signInWithPopup on both desktop and mobile:
+    // Modern mobile browsers block cross-domain signInWithRedirect storage (ITP/3P cookies),
+    // while popup works directly from a user tap without third-party cookie dependencies.
+    const useRedirect = mode === 'redirect';
 
     if (useRedirect) {
       try {
