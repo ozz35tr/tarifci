@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RecipeProvider, useRecipes } from './context/RecipeContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { Recipe, RecipeCategory, SocialPlatform } from './types/recipe';
 import { Navbar } from './components/Navbar';
 import { BottomNav } from './components/BottomNav';
@@ -93,7 +94,7 @@ function MainApp() {
   });
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900 font-sans flex flex-col selection:bg-orange-500 selection:text-white">
+    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans flex flex-col selection:bg-orange-500 selection:text-white transition-colors">
       {/* Top Navigation */}
       <Navbar
         currentTab={currentTab}
@@ -158,12 +159,12 @@ function MainApp() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tarif adı, şef veya malzeme ara..."
-                    className="w-full pl-10 pr-4 py-2.5 text-xs bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 shadow-xs transition"
+                    className="w-full pl-10 pr-4 py-2.5 text-xs bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-900 dark:text-stone-100 placeholder-stone-400 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 shadow-xs transition"
                   />
                   {searchQuery && (
                     <button
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 text-xs"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 text-xs"
                     >
                       Temizle
                     </button>
@@ -176,7 +177,7 @@ function MainApp() {
                   <select
                     value={selectedPlatform}
                     onChange={(e) => setSelectedPlatform(e.target.value)}
-                    className="px-3 py-2 text-xs font-medium bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 text-stone-700 cursor-pointer shadow-xs"
+                    className="px-3 py-2 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 text-stone-700 dark:text-stone-200 cursor-pointer shadow-xs"
                   >
                     <option value="all">Tüm Platformlar</option>
                     <option value="instagram">Instagram</option>
@@ -191,7 +192,7 @@ function MainApp() {
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as 'popular' | 'rating' | 'newest')}
-                    className="px-3 py-2 text-xs font-medium bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 text-stone-700 cursor-pointer shadow-xs"
+                    className="px-3 py-2 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 text-stone-700 dark:text-stone-200 cursor-pointer shadow-xs"
                   >
                     <option value="popular">En Popüler (Beğeni)</option>
                     <option value="rating">En Yüksek Puanlılar</option>
@@ -199,11 +200,11 @@ function MainApp() {
                   </select>
 
                   {/* View Mode Toggle: Cards / Table */}
-                  <div className="flex items-center p-1 bg-stone-200/70 rounded-xl">
+                  <div className="flex items-center p-1 bg-stone-200/70 dark:bg-stone-800 rounded-xl">
                     <button
                       onClick={() => setViewMode('cards')}
                       className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                        viewMode === 'cards' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-500 hover:text-stone-800'
+                        viewMode === 'cards' ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-xs' : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
                       }`}
                       title="Kart Görünümü"
                     >
@@ -212,7 +213,7 @@ function MainApp() {
                     <button
                       onClick={() => setViewMode('table')}
                       className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                        viewMode === 'table' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-500 hover:text-stone-800'
+                        viewMode === 'table' ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-xs' : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
                       }`}
                       title="Tablo Görünümü"
                     >
@@ -229,7 +230,7 @@ function MainApp() {
                   className={`px-3 py-1.5 rounded-xl font-medium whitespace-nowrap transition cursor-pointer ${
                     selectedCategory === 'all'
                       ? 'bg-orange-600 text-white shadow-xs'
-                      : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+                      : 'bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-800'
                   }`}
                 >
                   Tümü ({recipes.length})
@@ -243,7 +244,7 @@ function MainApp() {
                       className={`px-3 py-1.5 rounded-xl font-medium whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
                         selectedCategory === catKey
                           ? 'bg-orange-600 text-white shadow-xs'
-                          : 'bg-white text-stone-600 border border-stone-200 hover:bg-stone-100'
+                          : 'bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-800 hover:bg-stone-100 dark:hover:bg-stone-800'
                       }`}
                     >
                       <span>{catLabel}</span>
@@ -256,10 +257,10 @@ function MainApp() {
 
             {/* Content Display: Cards vs Table */}
             {sortedRecipes.length === 0 ? (
-              <div className="text-center py-16 bg-white rounded-3xl border border-stone-200 p-8">
-                <UtensilsCrossed className="w-12 h-12 mx-auto text-stone-300 mb-2" />
-                <h3 className="text-base font-bold text-stone-800">Tarif Bulunamadı</h3>
-                <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto mb-4">
+              <div className="text-center py-16 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-8">
+                <UtensilsCrossed className="w-12 h-12 mx-auto text-stone-300 dark:text-stone-600 mb-2" />
+                <h3 className="text-base font-bold text-stone-800 dark:text-stone-100">Tarif Bulunamadı</h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-sm mx-auto mb-4">
                   Arama kriterlerinize uygun tarif bulunamadı. Filtreleri sıfırlayabilir veya sosyal medyadan yeni bir tarif linki ekleyebilirsiniz.
                 </p>
                 <button
@@ -268,7 +269,7 @@ function MainApp() {
                     setSelectedCategory('all');
                     setSelectedPlatform('all');
                   }}
-                  className="px-4 py-2 bg-stone-900 text-white text-xs font-semibold rounded-xl hover:bg-stone-800 transition"
+                  className="px-4 py-2 bg-stone-900 dark:bg-stone-800 text-white text-xs font-semibold rounded-xl hover:bg-stone-800 dark:hover:bg-stone-700 transition cursor-pointer"
                 >
                   Filtreleri Temizle
                 </button>
@@ -297,10 +298,10 @@ function MainApp() {
         {/* VIEW 2: MY RECIPES (TARİF DEFTERİM) */}
         {currentTab === 'my-recipes' && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-stone-200">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-stone-200 dark:border-stone-800">
               <div>
-                <h1 className="text-xl font-bold text-stone-900">Tarif Defterim</h1>
-                <p className="text-xs text-stone-500 mt-0.5">
+                <h1 className="text-xl font-bold text-stone-900 dark:text-stone-100">Tarif Defterim</h1>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                   Sosyal medyadan kaydettiğiniz ve kendi eklediğiniz özel tarifleriniz.
                 </p>
               </div>
@@ -317,10 +318,10 @@ function MainApp() {
             </div>
 
             {sortedRecipes.length === 0 ? (
-              <div className="text-center py-20 bg-white rounded-3xl border border-stone-200 p-8">
-                <Bookmark className="w-12 h-12 mx-auto text-stone-300 mb-2" />
-                <h3 className="text-base font-bold text-stone-800">Defterinizde Henüz Tarif Yok</h3>
-                <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto mb-4">
+              <div className="text-center py-20 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-8">
+                <Bookmark className="w-12 h-12 mx-auto text-stone-300 dark:text-stone-600 mb-2" />
+                <h3 className="text-base font-bold text-stone-800 dark:text-stone-100">Defterinizde Henüz Tarif Yok</h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-sm mx-auto mb-4">
                   Instagram veya TikTok'ta gördüğünüz lezzetli tariflerin linkini kopyalayıp hemen ekleyin.
                 </p>
                 <button
@@ -350,15 +351,15 @@ function MainApp() {
           <div className="space-y-6">
             <div className="flex items-center justify-between pb-2">
               <div>
-                <h1 className="text-xl font-bold text-stone-900">Tablo &amp; Bağlantı Listesi</h1>
-                <p className="text-xs text-stone-500 mt-0.5">
+                <h1 className="text-xl font-bold text-stone-900 dark:text-stone-100">Tablo &amp; Bağlantı Listesi</h1>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                   Tüm tarifleri bir tabloda inceleyin, yemek ismine veya bağlantı butonuna basarak doğrudan gönderiye ulaşın.
                 </p>
               </div>
 
               <button
                 onClick={() => setIsAddModalOpen(true)}
-                className="flex items-center gap-1.5 px-4 py-2 bg-orange-600 text-white text-xs font-semibold rounded-xl hover:bg-orange-700 transition shadow-xs"
+                className="flex items-center gap-1.5 px-4 py-2 bg-orange-600 text-white text-xs font-semibold rounded-xl hover:bg-orange-700 transition shadow-xs cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tarif Ekle</span>
@@ -384,14 +385,14 @@ function MainApp() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-white border-t border-stone-200 py-6 text-xs text-stone-500">
+      <footer className="bg-white dark:bg-stone-900 border-t border-stone-200 dark:border-stone-800 py-6 text-xs text-stone-500 dark:text-stone-400 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-stone-900">Tariffci</span>
+            <span className="font-bold text-stone-900 dark:text-stone-100">Tariffci</span>
             <span>·</span>
             <span>Sosyal Medya Yemek Tarifleri Defteri &amp; Keşfet Platformu</span>
           </div>
-          <div className="flex items-center gap-4 text-stone-400">
+          <div className="flex items-center gap-4 text-stone-400 dark:text-stone-500">
             <span>Progressive Web App (PWA) Destekli</span>
             <span>·</span>
             <span>Firebase Firestore Güvencesiyle</span>
@@ -440,10 +441,12 @@ function MainApp() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <RecipeProvider>
-        <MainApp />
-      </RecipeProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <RecipeProvider>
+          <MainApp />
+        </RecipeProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

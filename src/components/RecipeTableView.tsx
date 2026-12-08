@@ -82,12 +82,12 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
+    <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xs overflow-hidden transition-colors">
       {/* Table Header Controls */}
-      <div className="p-4 sm:p-5 border-b border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-4 bg-stone-50/50">
+      <div className="p-4 sm:p-5 border-b border-stone-200 dark:border-stone-800 flex flex-col sm:flex-row items-center justify-between gap-4 bg-stone-50/50 dark:bg-stone-800/40">
         <div className="w-full sm:w-auto">
-          <h2 className="text-lg font-bold text-stone-900">Tarif Veritabanı &amp; Tablo Listesi</h2>
-          <p className="text-xs text-stone-500 mt-0.5">
+          <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">Tarif Veritabanı &amp; Tablo Listesi</h2>
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
             Kaydedilen tüm sosyal medya tarifleri. Yemek adına veya link butonuna tıklayarak doğrudan tarife ulaşabilirsiniz.
           </p>
         </div>
@@ -100,7 +100,7 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Yemek adı, platform veya şef ara..."
-            className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition"
+            className="w-full pl-9 pr-3 py-2 text-xs bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition placeholder-stone-400"
           />
         </div>
       </div>
@@ -109,11 +109,11 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs">
           <thead>
-            <tr className="border-b border-stone-200 bg-stone-100/60 text-stone-600 font-semibold uppercase tracking-wider text-[11px]">
+            <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-100/60 dark:bg-stone-800/70 text-stone-600 dark:text-stone-300 font-semibold uppercase tracking-wider text-[11px]">
               <th className="py-3 px-4 w-14">Görsel</th>
               <th
                 onClick={() => toggleSort('title')}
-                className="py-3 px-4 cursor-pointer hover:text-stone-900 transition-colors"
+                className="py-3 px-4 cursor-pointer hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
               >
                 <div className="flex items-center gap-1.5">
                   <span>Yemek Adı</span>
@@ -125,7 +125,7 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
               <th className="py-3 px-4">Süre</th>
               <th
                 onClick={() => toggleSort('rating')}
-                className="py-3 px-4 cursor-pointer hover:text-stone-900 transition-colors"
+                className="py-3 px-4 cursor-pointer hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
               >
                 <div className="flex items-center gap-1.5">
                   <span>Puan</span>
@@ -134,7 +134,7 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
               </th>
               <th
                 onClick={() => toggleSort('likes')}
-                className="py-3 px-4 cursor-pointer hover:text-stone-900 transition-colors"
+                className="py-3 px-4 cursor-pointer hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
               >
                 <div className="flex items-center gap-1.5">
                   <span>Beğeni</span>
@@ -162,11 +162,11 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
                   <tr
                     key={recipe.id}
                     onClick={() => onOpenDetail(recipe)}
-                    className="hover:bg-orange-50/40 transition-colors cursor-pointer group"
+                    className="hover:bg-orange-50/40 dark:hover:bg-stone-800/50 transition-colors cursor-pointer group"
                   >
                     {/* Thumbnail */}
                     <td className="py-2.5 px-4">
-                      <div className="w-11 h-11 rounded-lg overflow-hidden bg-stone-100 shrink-0 border border-stone-200">
+                      <div className="w-11 h-11 rounded-lg overflow-hidden bg-stone-100 dark:bg-stone-800 shrink-0 border border-stone-200 dark:border-stone-700">
                         {recipe.imageUrl ? (
                           <img
                             src={recipe.imageUrl}
@@ -181,11 +181,11 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
                     </td>
 
                     {/* Dish Name (Clickable link to recipe or details) */}
-                    <td className="py-2.5 px-4 font-semibold text-stone-900 group-hover:text-orange-600 transition-colors">
+                    <td className="py-2.5 px-4 font-semibold text-stone-900 dark:text-stone-100 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
                       <div className="flex items-center gap-1.5">
                         <span className="line-clamp-1">{recipe.title}</span>
                         {recipe.creatorHandle && (
-                          <span className="text-[11px] font-normal text-stone-400">({recipe.creatorHandle})</span>
+                          <span className="text-[11px] font-normal text-stone-400 dark:text-stone-500">({recipe.creatorHandle})</span>
                         )}
                       </div>
                     </td>
@@ -203,12 +203,12 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
                     </td>
 
                     {/* Category */}
-                    <td className="py-2.5 px-4 whitespace-nowrap text-stone-600">
+                    <td className="py-2.5 px-4 whitespace-nowrap text-stone-600 dark:text-stone-300">
                       {CATEGORY_LABELS[recipe.category] || recipe.category}
                     </td>
 
                     {/* Prep Time */}
-                    <td className="py-2.5 px-4 whitespace-nowrap text-stone-500">
+                    <td className="py-2.5 px-4 whitespace-nowrap text-stone-500 dark:text-stone-400">
                       {recipe.prepTime ? (
                         <span className="flex items-center gap-1">
                           <Clock className="w-3 h-3 text-stone-400" />
@@ -223,10 +223,10 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
                     <td className="py-2.5 px-4 whitespace-nowrap tabular-nums">
                       <div className="flex items-center gap-1">
                         <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                        <span className="font-bold text-stone-800">
+                        <span className="font-bold text-stone-800 dark:text-stone-200">
                           {recipe.avgRating > 0 ? recipe.avgRating : '-'}
                         </span>
-                        <span className="text-stone-400 text-[10px]">({recipe.ratingCount})</span>
+                        <span className="text-stone-400 dark:text-stone-500 text-[10px]">({recipe.ratingCount})</span>
                       </div>
                     </td>
 
@@ -238,7 +238,7 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
                           toggleLike(recipe.id);
                         }}
                         className={`flex items-center gap-1 py-1 px-1.5 rounded-md transition-colors cursor-pointer ${
-                          isLiked ? 'text-rose-600 font-bold' : 'text-stone-500 hover:text-stone-900'
+                          isLiked ? 'text-rose-600 font-bold' : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
                         }`}
                       >
                         <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-rose-500 text-rose-500' : ''}`} />
@@ -247,7 +247,7 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
                     </td>
 
                     {/* Added By */}
-                    <td className="py-2.5 px-4 whitespace-nowrap text-stone-500">
+                    <td className="py-2.5 px-4 whitespace-nowrap text-stone-500 dark:text-stone-400">
                       <span className="truncate max-w-[120px] inline-block">{recipe.authorName}</span>
                     </td>
 
@@ -268,7 +268,7 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
                             e.stopPropagation();
                             onOpenAddToList(recipe);
                           }}
-                          className="p-1.5 rounded-lg border border-stone-200 text-stone-500 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer"
+                          className="p-1.5 rounded-lg border border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-50 dark:hover:bg-stone-800 transition cursor-pointer"
                           title="Listeye Ekle"
                         >
                           <BookmarkPlus className="w-3.5 h-3.5" />
@@ -277,7 +277,7 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
                         {isOwner && (
                           <button
                             onClick={(e) => handleDelete(recipe, e)}
-                            className="p-1.5 rounded-lg border border-stone-200 text-stone-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                            className="p-1.5 rounded-lg border border-stone-200 dark:border-stone-700 text-stone-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
                             title="Sil"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -294,7 +294,7 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
       </div>
 
       {/* Table Footer info */}
-      <div className="p-3 bg-stone-50 border-t border-stone-200 text-xs text-stone-500 flex items-center justify-between">
+      <div className="p-3 bg-stone-50 dark:bg-stone-800/40 border-t border-stone-200 dark:border-stone-800 text-xs text-stone-500 dark:text-stone-400 flex items-center justify-between">
         <span>Toplam {filteredRecipes.length} tarif listeleniyor</span>
         <span>Yemek ismine veya satıra tıklayarak yorumları okuyabilir ve puan verebilirsiniz.</span>
       </div>

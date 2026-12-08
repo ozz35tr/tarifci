@@ -93,7 +93,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-      <div className="relative w-full max-w-3xl bg-white rounded-3xl shadow-2xl border border-stone-200 overflow-hidden my-4 max-h-[92vh] flex flex-col">
+      <div className="relative w-full max-w-3xl bg-white dark:bg-stone-900 rounded-3xl shadow-2xl border border-stone-200 dark:border-stone-800 overflow-hidden my-4 max-h-[92vh] flex flex-col text-stone-900 dark:text-stone-100 transition-colors">
         {/* Top Floating Close Button */}
         <button
           onClick={onClose}
@@ -105,7 +105,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
         {/* Scrollable Content */}
         <div className="overflow-y-auto flex-1">
           {/* Hero Image Section */}
-          <div className="relative aspect-16/9 sm:aspect-21/9 w-full bg-stone-100 overflow-hidden">
+          <div className="relative aspect-16/9 sm:aspect-21/9 w-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
             <img
               src={recipe.imageUrl}
               alt={recipe.title}
@@ -148,10 +148,10 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
           {/* Main Body */}
           <div className="p-5 sm:p-7 space-y-6">
             {/* Meta Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-stone-200">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-stone-200 dark:border-stone-800">
               {/* Unboxed Metadata */}
-              <div className="flex items-center gap-2 text-xs font-medium text-stone-600">
-                <span className="font-semibold text-stone-800">{CATEGORY_LABELS[recipe.category] || recipe.category}</span>
+              <div className="flex items-center gap-2 text-xs font-medium text-stone-600 dark:text-stone-400">
+                <span className="font-semibold text-stone-800 dark:text-stone-200">{CATEGORY_LABELS[recipe.category] || recipe.category}</span>
                 {recipe.prepTime && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -168,7 +168,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                   </>
                 )}
                 <span aria-hidden="true">·</span>
-                <span className="text-stone-400">Ekleyen: {recipe.authorName}</span>
+                <span className="text-stone-400 dark:text-stone-500">Ekleyen: {recipe.authorName}</span>
               </div>
 
               {/* Action Buttons: Like & Add to List */}
@@ -177,8 +177,8 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                   onClick={handleLike}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                     isLiked
-                      ? 'border-rose-200 bg-rose-50 text-rose-600'
-                      : 'border-stone-200 text-stone-700 hover:bg-stone-50'
+                      ? 'border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400'
+                      : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800'
                   }`}
                 >
                   <Heart className={`w-4 h-4 ${isLiked ? 'fill-rose-500 text-rose-500' : ''}`} />
@@ -187,7 +187,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
 
                 <button
                   onClick={() => onOpenAddToList(recipe)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200 text-stone-700 hover:bg-orange-50 hover:text-orange-600 transition text-xs font-semibold cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-orange-50 dark:hover:bg-orange-950/30 hover:text-orange-600 dark:hover:text-orange-400 transition text-xs font-semibold cursor-pointer"
                 >
                   <BookmarkPlus className="w-4 h-4" />
                   <span>Listeye Ekle</span>
@@ -198,23 +198,23 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
             {/* Description / Recipe Notes */}
             {recipe.description && (
               <div>
-                <h3 className="text-sm font-bold text-stone-900 mb-2">Tarif Notları &amp; Detaylar</h3>
-                <p className="text-sm text-stone-700 leading-relaxed bg-stone-50 p-4 rounded-2xl border border-stone-100 whitespace-pre-wrap">
+                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 mb-2">Tarif Notları &amp; Detaylar</h3>
+                <p className="text-sm text-stone-700 dark:text-stone-300 leading-relaxed bg-stone-50 dark:bg-stone-800/60 p-4 rounded-2xl border border-stone-100 dark:border-stone-800 whitespace-pre-wrap">
                   {recipe.description}
                 </p>
               </div>
             )}
 
             {/* Star Rating Section */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/70 dark:bg-stone-800/70 border border-amber-200/80 dark:border-stone-700 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <h4 className="text-sm font-bold text-stone-900">Bu Tarifi Puanlayın</h4>
-                  <span className="text-xs text-amber-800 font-medium">
+                  <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100">Bu Tarifi Puanlayın</h4>
+                  <span className="text-xs text-amber-800 dark:text-amber-400 font-medium">
                     (Ortalama: {recipe.avgRating > 0 ? recipe.avgRating : '-'} / 5 · {recipe.ratingCount} değerlendirme)
                   </span>
                 </div>
-                <p className="text-xs text-stone-600 mt-0.5">
+                <p className="text-xs text-stone-600 dark:text-stone-400 mt-0.5">
                   {currentRating ? `Verdiğiniz puan: ${currentRating} yıldız` : 'Deneyimlediğiniz lezzete 1-5 arası yıldız verin.'}
                 </p>
               </div>
@@ -235,7 +235,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                     >
                       <Star
                         className={`w-6 h-6 transition-colors ${
-                          active ? 'fill-amber-400 text-amber-500' : 'text-stone-300'
+                          active ? 'fill-amber-400 text-amber-500' : 'text-stone-300 dark:text-stone-600'
                         }`}
                       />
                     </button>
@@ -247,8 +247,8 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
             {/* Comments & Reviews Section */}
             <div>
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4 text-orange-600" />
+                <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
+                  <MessageCircle className="w-4 h-4 text-orange-600 dark:text-orange-400" />
                   <span>Kullanıcı Yorumları &amp; Deneyimler ({comments.length})</span>
                 </h3>
               </div>
@@ -262,7 +262,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                     onChange={(e) => setNewComment(e.target.value)}
                     placeholder={user ? 'Bu tarifi denediniz mi? Püf noktalarını ve yorumunuzu paylaşın...' : 'Yorum yapmak için giriş yapmalısınız...'}
                     disabled={!user || submittingComment}
-                    className="w-full p-3.5 pr-20 text-xs bg-stone-50 border border-stone-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition resize-none disabled:bg-stone-100"
+                    className="w-full p-3.5 pr-20 text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-900 dark:text-stone-100 rounded-2xl focus:bg-white dark:focus:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition resize-none disabled:bg-stone-100 dark:disabled:bg-stone-900 placeholder-stone-400"
                   />
                   <div className="absolute right-2.5 bottom-2.5">
                     {user ? (
@@ -278,7 +278,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                       <button
                         type="button"
                         onClick={onOpenAuthModal}
-                        className="px-3 py-1.5 bg-stone-800 text-white rounded-xl text-xs font-medium hover:bg-stone-900 transition cursor-pointer"
+                        className="px-3 py-1.5 bg-stone-800 dark:bg-stone-700 text-white rounded-xl text-xs font-medium hover:bg-stone-900 dark:hover:bg-stone-600 transition cursor-pointer"
                       >
                         Giriş Yap
                       </button>
@@ -288,21 +288,21 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
               </form>
 
               {/* Comment Feed */}
-              <div className="space-y-3.5 divide-y divide-stone-100">
+              <div className="space-y-3.5 divide-y divide-stone-100 dark:divide-stone-800">
                 {comments.length === 0 ? (
-                  <p className="text-xs text-stone-400 py-4 text-center">
+                  <p className="text-xs text-stone-400 dark:text-stone-500 py-4 text-center">
                     Henüz yorum yapılmamış. İlk yorumu siz yazın!
                   </p>
                 ) : (
                   comments.map((comment) => (
                     <div key={comment.id} className="pt-3.5 first:pt-0 flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center shrink-0 font-bold text-xs ring-1 ring-orange-200">
+                      <div className="w-8 h-8 rounded-full bg-orange-100 dark:bg-stone-800 text-orange-700 dark:text-orange-400 flex items-center justify-center shrink-0 font-bold text-xs ring-1 ring-orange-200 dark:ring-stone-700">
                         {comment.userName.charAt(0).toUpperCase()}
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-stone-900">{comment.userName}</span>
-                          <span className="text-[10px] text-stone-400">
+                          <span className="text-xs font-bold text-stone-900 dark:text-stone-100">{comment.userName}</span>
+                          <span className="text-[10px] text-stone-400 dark:text-stone-500">
                             {new Date(comment.createdAt).toLocaleDateString('tr-TR', {
                               day: 'numeric',
                               month: 'short',
@@ -311,7 +311,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
                             })}
                           </span>
                         </div>
-                        <p className="text-xs text-stone-700 mt-1 leading-relaxed">{comment.content}</p>
+                        <p className="text-xs text-stone-700 dark:text-stone-300 mt-1 leading-relaxed">{comment.content}</p>
                       </div>
                     </div>
                   ))
@@ -324,3 +324,4 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
     </div>
   );
 };
+

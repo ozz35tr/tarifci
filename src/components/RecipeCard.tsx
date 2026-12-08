@@ -60,10 +60,10 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
   return (
     <div
       onClick={() => onOpenDetail(recipe)}
-      className="group relative flex flex-col bg-white rounded-2xl border border-stone-200/80 shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden cursor-pointer"
+      className="group relative flex flex-col bg-white dark:bg-stone-900 rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden cursor-pointer"
     >
       {/* Media Image Area */}
-      <div className="relative aspect-4/3 w-full bg-stone-100 overflow-hidden">
+      <div className="relative aspect-4/3 w-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
         {!imageError && recipe.imageUrl ? (
           <img
             src={recipe.imageUrl}
@@ -73,7 +73,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
             className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-orange-100 to-amber-50 text-orange-800 p-4 text-center">
+          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-orange-100 to-amber-50 dark:from-stone-800 dark:to-stone-900 text-orange-800 dark:text-orange-300 p-4 text-center">
             <span className="text-3xl mb-1">🍲</span>
             <span className="text-xs font-semibold">{recipe.title}</span>
           </div>
@@ -118,7 +118,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
       <div className="p-4 flex-1 flex flex-col justify-between">
         <div>
           {/* Unboxed Metadata (Zero-pill discipline: separated by ·) */}
-          <div className="flex items-center gap-1.5 text-xs text-stone-500 mb-2 font-medium">
+          <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 mb-2 font-medium">
             <span>{CATEGORY_LABELS[recipe.category] || recipe.category}</span>
             {recipe.prepTime && (
               <>
@@ -138,20 +138,20 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
           </div>
 
           {/* Dish Title */}
-          <h3 className="text-base font-semibold text-stone-900 group-hover:text-orange-600 transition-colors line-clamp-1">
+          <h3 className="text-base font-semibold text-stone-900 dark:text-stone-100 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors line-clamp-1">
             {recipe.title}
           </h3>
 
           {/* Description Preview */}
           {recipe.description && (
-            <p className="mt-1.5 text-xs text-stone-600 line-clamp-2 leading-relaxed">
+            <p className="mt-1.5 text-xs text-stone-600 dark:text-stone-300 line-clamp-2 leading-relaxed">
               {recipe.description}
             </p>
           )}
         </div>
 
         {/* Bottom Social Bar: Likes, Ratings, Comments, List Button */}
-        <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between gap-2 text-xs">
+        <div className="mt-4 pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2 text-xs">
           {/* Left: Like & Rating */}
           <div className="flex items-center gap-3">
             {/* Like Button */}
@@ -159,7 +159,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
               onClick={handleLikeClick}
               disabled={isLiking}
               className={`flex items-center gap-1 py-1 px-1.5 -ml-1.5 rounded-lg transition-colors cursor-pointer ${
-                isLiked ? 'text-rose-600 font-semibold' : 'text-stone-500 hover:text-stone-900'
+                isLiked ? 'text-rose-600 font-semibold' : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
               }`}
               title={isLiked ? 'Beğenmekten Vazgeç' : 'Beğen'}
             >
@@ -171,20 +171,20 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
 
             {/* Rating Stars */}
             <div
-              className="flex items-center gap-1 text-stone-600"
+              className="flex items-center gap-1 text-stone-600 dark:text-stone-400"
               title={`Puan: ${recipe.avgRating} (${recipe.ratingCount} oy)`}
             >
               <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-              <span className="font-semibold text-stone-800 tabular-nums">
+              <span className="font-semibold text-stone-800 dark:text-stone-200 tabular-nums">
                 {recipe.avgRating > 0 ? recipe.avgRating : '-'}
               </span>
-              <span className="text-stone-400 text-[11px] tabular-nums">
+              <span className="text-stone-400 dark:text-stone-500 text-[11px] tabular-nums">
                 ({recipe.ratingCount})
               </span>
             </div>
 
             {/* Comments Counter */}
-            <div className="flex items-center gap-1 text-stone-500">
+            <div className="flex items-center gap-1 text-stone-500 dark:text-stone-400">
               <MessageCircle className="w-3.5 h-3.5" />
               <span className="tabular-nums">{recipe.commentsCount}</span>
             </div>
@@ -197,7 +197,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
                 e.stopPropagation();
                 onOpenAddToList(recipe);
               }}
-              className="p-1.5 rounded-lg text-stone-500 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-stone-500 dark:text-stone-400 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-50 dark:hover:bg-stone-800 transition cursor-pointer"
               title="Listelerime Ekle"
             >
               <BookmarkPlus className="w-4 h-4" />
@@ -205,7 +205,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
 
             <button
               onClick={handleOpenSource}
-              className="px-2 py-1 rounded-lg bg-stone-100 hover:bg-orange-600 hover:text-white text-stone-700 font-medium text-[11px] transition cursor-pointer flex items-center gap-1"
+              className="px-2 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-orange-600 hover:text-white dark:hover:bg-orange-600 text-stone-700 dark:text-stone-300 font-medium text-[11px] transition cursor-pointer flex items-center gap-1"
               title="Sosyal Medya Linkini Aç"
             >
               <span>Tarife Git</span>
