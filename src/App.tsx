@@ -100,7 +100,7 @@ function MainApp() {
   });
 
   return (
-    <div className="min-h-screen bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans flex flex-col selection:bg-orange-500 selection:text-white transition-colors">
+    <div className="min-h-dvh bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans flex flex-col selection:bg-orange-500 selection:text-white transition-colors">
       {/* Top Navigation */}
       <Navbar
         currentTab={currentTab}

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Tariffci - Sosyal Tarif Defteri &amp; Keşfet</title>
     <meta name="description" content="Sosyal medyada gördüğünüz yemek tariflerini bağlantı ve fotoğraflarıyla kaydedin, puanlayın, yorumlayın ve özel listelerde organize edin." />
     <meta property="og:title" content="Tariffci - Sosyal Tarif Defteri &amp; Keşfet" />
@@ -12,13 +12,42 @@
     <meta name="theme-color" content="#ea580c" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Tariffci" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('tariffci_theme');
+          var theme = (saved === 'light' || saved === 'dark' || saved === 'grey')
+            ? saved
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          var root = document.documentElement;
+          root.setAttribute('data-theme', theme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (theme === 'dark') {
+            root.classList.add('dark', 'theme-dark');
+            root.style.colorScheme = 'dark';
+            root.style.backgroundColor = '#09090b';
+            if (meta) meta.setAttribute('content', '#121215');
+          } else if (theme === 'grey') {
+            root.classList.add('dark', 'theme-grey');
+            root.style.colorScheme = 'dark';
+            root.style.backgroundColor = '#334155';
+            if (meta) meta.setAttribute('content', '#3b4759');
+          } else {
+            root.classList.add('theme-light');
+            root.style.colorScheme = 'light';
+            root.style.backgroundColor = '#fafaf9';
+            if (meta) meta.setAttribute('content', '#ea580c');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

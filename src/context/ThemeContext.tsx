@@ -35,26 +35,32 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // Remove existing theme classes
     root.classList.remove('light', 'dark', 'theme-light', 'theme-dark', 'theme-grey');
 
-    // Add appropriate classes
+    // Add appropriate classes and sync root/body backgrounds for edge-to-edge overscroll
     if (theme === 'dark') {
       root.classList.add('dark', 'theme-dark');
       root.setAttribute('data-theme', 'dark');
       root.style.colorScheme = 'dark';
+      root.style.backgroundColor = '#09090b';
+      document.body.style.backgroundColor = '#09090b';
     } else if (theme === 'grey') {
       root.classList.add('dark', 'theme-grey'); // dark helps with generic dark utilities
       root.setAttribute('data-theme', 'grey');
       root.style.colorScheme = 'dark';
+      root.style.backgroundColor = '#334155';
+      document.body.style.backgroundColor = '#334155';
     } else {
       root.classList.add('theme-light');
       root.setAttribute('data-theme', 'light');
       root.style.colorScheme = 'light';
+      root.style.backgroundColor = '#fafaf9';
+      document.body.style.backgroundColor = '#fafaf9';
     }
 
-    // Update meta theme-color for mobile address bar
+    // Update meta theme-color for mobile address bar / PWA status bar
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
-      if (theme === 'dark') metaThemeColor.setAttribute('content', '#09090b');
-      else if (theme === 'grey') metaThemeColor.setAttribute('content', '#334155');
+      if (theme === 'dark') metaThemeColor.setAttribute('content', '#121215');
+      else if (theme === 'grey') metaThemeColor.setAttribute('content', '#3b4759');
       else metaThemeColor.setAttribute('content', '#ea580c');
     }
   }, [theme]);
