@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X,
   Link as LinkIcon,
@@ -116,7 +116,7 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pasteHint, setPasteHint] = useState<string | null>(null);
-  const [pasteBoxValue, setPasteBoxValue] = useState('');
+  const pasteZoneRef = useRef<HTMLDivElement>(null);
 
   const applyPastedBlob = useCallback(async (blob: Blob) => {
     setErrorMsg(null);
@@ -129,6 +129,49 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
     } catch {
       setPasteHint(null);
       setErrorMsg('Yapıştırılan fotoğraf işlenemedi.');
+    }
+  }, []);
+
+  const applyImageSource = useCallback(
+    async (rawSrc: string): Promise<boolean> => {
+      const src = rawSrc.trim();
+      if (!src) return false;
+      if (src.startsWith('data:image/') || src.startsWith('blob:')) {
+        try {
+          const resp = await fetch(src);
+          const blob = await resp.blob();
+          await applyPastedBlob(blob);
+          return true;
+        } catch {
+          if (src.startsWith('data:image/')) {
+            setImagePreview(src);
+            setImageUrl(src);
+            setPasteHint('Fotoğraf panodan eklendi.');
+            return true;
+          }
+          return false;
+        }
+      }
+      if (/^https?:\/\/.+/i.test(src)) {
+        setImageUrl(src);
+        setImagePreview(src);
+        setPasteHint('Görsel bağlantısı panodan eklendi.');
+        return true;
+      }
+      return false;
+    },
+    [applyPastedBlob]
+  );
+
+  const extractImageSrcFromHtml = useCallback((html: string): string | null => {
+    if (!html) return null;
+    try {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const img = doc.querySelector('img');
+      return img?.getAttribute('src') || null;
+    } catch {
+      const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+      return match?.[1] || null;
     }
   }, []);
 
@@ -159,18 +202,27 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
         }
       }
 
-      // 3. Check if clipboard contains a direct image URL
+      // 3. Check HTML payload (Safari / Chrome "Copy Image" often puts <img src="..."> in text/html)
+      const html = clipboardData.getData('text/html');
+      const htmlImgSrc = extractImageSrcFromHtml(html);
+      if (htmlImgSrc && (await applyImageSource(htmlImgSrc))) {
+        return true;
+      }
+
+      // 4. Check uri-list or plain text (image URL or data:image base64)
+      const uriList = clipboardData.getData('text/uri-list')?.trim();
+      if (uriList && (await applyImageSource(uriList))) {
+        return true;
+      }
+
       const text = clipboardData.getData('text/plain')?.trim();
-      if (text && /^https?:\/\/.+/i.test(text)) {
-        setImageUrl(text);
-        setImagePreview(text);
-        setPasteHint('Görsel linki panodan yapıştırıldı.');
+      if (text && (await applyImageSource(text))) {
         return true;
       }
 
       return false;
     },
-    [applyPastedBlob]
+    [applyPastedBlob, applyImageSource, extractImageSrcFromHtml]
   );
 
   // Support Ctrl+V / Cmd+V anywhere while AddRecipeModal is open
@@ -178,12 +230,14 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
     if (!isOpen) return;
     const onWindowPaste = async (e: ClipboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const isTextInput =
-        target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') &&
-        target.getAttribute('data-image-paste-box') !== 'true';
+      if (target?.closest('[data-image-paste-box="true"]')) {
+        // Handled directly by the contentEditable paste box (including iOS DOM img fallback)
+        return;
+      }
 
-      // If user is typing in Title/URL/Description, only intercept if clipboard actually holds an image
+      const isTextInput =
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
       const hasImage =
         e.clipboardData?.items &&
         Array.from(e.clipboardData.items).some((item) => item.type.startsWith('image/'));
@@ -192,11 +246,10 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
         return;
       }
 
-      if (hasImage || target?.getAttribute('data-image-paste-box') === 'true') {
+      if (hasImage) {
         const handled = await handleClipboardPasteData(e.clipboardData);
         if (handled) {
           e.preventDefault();
-          setPasteBoxValue('');
         }
       }
     };
@@ -209,35 +262,54 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
     setErrorMsg(null);
     setPasteHint(null);
     if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
-      setPasteHint('Tarayıcı doğrudan pano okumayı desteklemiyor; aşağıdaki yapıştırma alanına dokunup "Yapıştır" deyin.');
+      pasteZoneRef.current?.focus();
+      setPasteHint('Aşağıdaki yapıştırma kutusuna dokunup "Yapıştır" seçeneğine basın.');
       return;
     }
 
     try {
       const items = await navigator.clipboard.read();
       for (const item of items) {
-        const imageType = item.types.find((type) => type.startsWith('image/'));
+        const imageType = item.types.find(
+          (type) => type.startsWith('image/') || type === 'public.jpeg' || type === 'public.png'
+        );
         if (imageType) {
           const blob = await item.getType(imageType);
           await applyPastedBlob(blob);
           return;
         }
       }
+
       for (const item of items) {
-        if (item.types.includes('text/plain')) {
-          const textBlob = await item.getType('text/plain');
-          const text = (await textBlob.text()).trim();
-          if (/^https?:\/\/.+/i.test(text)) {
-            setImageUrl(text);
-            setImagePreview(text);
-            setPasteHint('Görsel linki panodan yapıştırıldı.');
+        if (item.types.includes('text/html')) {
+          const htmlBlob = await item.getType('text/html');
+          const html = await htmlBlob.text();
+          const imgSrc = extractImageSrcFromHtml(html);
+          if (imgSrc && (await applyImageSource(imgSrc))) {
             return;
           }
         }
       }
-      setErrorMsg('Panoda kopyalanmış bir fotoğraf veya görsel bağlantısı bulunamadı.');
+
+      for (const item of items) {
+        for (const textType of ['text/uri-list', 'text/plain']) {
+          if (item.types.includes(textType)) {
+            const textBlob = await item.getType(textType);
+            const text = (await textBlob.text()).trim();
+            if (await applyImageSource(text)) {
+              return;
+            }
+          }
+        }
+      }
+
+      // iOS Photos app often hides binary image blobs from clipboard.read() in PWAs,
+      // but allows pasting directly into the contentEditable box below.
+      pasteZoneRef.current?.focus();
+      setPasteHint('iPhone/tarayıcı pano kısıtı nedeniyle aşağıdaki kutuya dokunup "Yapıştır" deyin.');
     } catch {
-      setPasteHint('Pano izni için aşağıdaki alana dokunup "Yapıştır" (veya Ctrl+V) seçeneğini kullanabilirsiniz.');
+      pasteZoneRef.current?.focus();
+      setPasteHint('Aşağıdaki yapıştırma kutusuna dokunup "Yapıştır" (veya Ctrl+V) deyin.');
     }
   };
 
@@ -320,7 +392,9 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
       setDescription('');
       setErrorMsg(null);
       setPasteHint(null);
-      setPasteBoxValue('');
+      if (pasteZoneRef.current) {
+        pasteZoneRef.current.innerHTML = '';
+      }
     } catch (err) {
       console.error('Error saving recipe:', err);
       const message =
@@ -482,32 +556,63 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
                     <span>Panodan Fotoğraf Yapıştır</span>
                   </button>
 
-                  <input
-                    type="text"
-                    data-image-paste-box="true"
-                    value={pasteBoxValue}
-                    onChange={(e) => {
-                      const val = e.target.value.trim();
-                      if (/^https?:\/\/.+/i.test(val)) {
-                        setImageUrl(val);
-                        setImagePreview(val);
-                        setPasteHint('Görsel linki yapıştırıldı.');
-                      }
-                      setPasteBoxValue('');
-                    }}
-                    onPaste={async (e) => {
-                      const handled = await handleClipboardPasteData(e.clipboardData);
-                      if (handled) {
-                        e.preventDefault();
-                      }
-                      setPasteBoxValue('');
-                    }}
-                    placeholder="Veya buraya dokunup yapıştırın (Ctrl+V / Uzun bas)"
-                    className="w-full px-3 py-2 text-[11px] bg-stone-50 dark:bg-stone-800 border border-dashed border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 rounded-xl focus:outline-none focus:border-orange-500 text-center placeholder-stone-400"
-                  />
+                  <div className="relative">
+                    <div
+                      ref={pasteZoneRef}
+                      contentEditable
+                      suppressContentEditableWarning
+                      role="textbox"
+                      aria-label="Kopyalanan fotoğrafı buraya yapıştırın"
+                      data-image-paste-box="true"
+                      onInput={() => {
+                        const zone = pasteZoneRef.current;
+                        if (!zone) return;
+                        const imgEl = zone.querySelector('img');
+                        if (imgEl?.src) {
+                          const src = imgEl.src;
+                          zone.innerHTML = '';
+                          void applyImageSource(src);
+                          return;
+                        }
+                        const txt = zone.textContent?.trim() || '';
+                        if (txt) {
+                          zone.innerHTML = '';
+                          void applyImageSource(txt);
+                        }
+                      }}
+                      onPaste={async (e) => {
+                        const handled = await handleClipboardPasteData(e.clipboardData);
+                        if (handled) {
+                          e.preventDefault();
+                          if (pasteZoneRef.current) {
+                            pasteZoneRef.current.innerHTML = '';
+                          }
+                          return;
+                        }
+                        // Allow iOS WebKit to insert <img> into contentEditable, then extract and compress it
+                        setTimeout(async () => {
+                          const zone = pasteZoneRef.current;
+                          if (!zone) return;
+                          const imgEl = zone.querySelector('img');
+                          const txt = zone.textContent?.trim() || '';
+                          zone.innerHTML = '';
+                          if (imgEl?.src) {
+                            const ok = await applyImageSource(imgEl.src);
+                            if (ok) return;
+                          }
+                          if (txt && (await applyImageSource(txt))) {
+                            return;
+                          }
+                          setErrorMsg('Panoda geçerli bir fotoğraf veya görsel bağlantısı bulunamadı.');
+                        }, 60);
+                      }}
+                      className="w-full min-h-[44px] px-3 py-2.5 text-xs bg-stone-50 dark:bg-stone-800 border border-dashed border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 rounded-xl focus:outline-none focus:border-orange-500 text-center empty:before:content-[attr(data-placeholder)] empty:before:text-stone-400 empty:before:pointer-events-none"
+                      data-placeholder="Buraya dokunup 'Yapıştır' deyin (Fotoğraf / Link)"
+                    />
+                  </div>
 
                   {pasteHint && (
-                    <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium text-center">
+                    <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium text-center leading-relaxed">
                       {pasteHint}
                     </p>
                   )}
