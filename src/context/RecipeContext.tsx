@@ -16,6 +16,7 @@ import { db } from '../lib/firebase';
 import { useAuth } from './AuthContext';
 import { Recipe, RecipeComment, UserList } from '../types/recipe';
 import { INITIAL_RECIPES } from '../data/initialRecipes';
+import { toTurkishTitleCase } from '../utils/platformHelpers';
 
 interface RecipeContextType {
   recipes: Recipe[];
@@ -240,7 +241,7 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const newRecipe: Recipe = stripUndefined({
       ...recipeData,
-      title: recipeData.title.slice(0, 120),
+      title: toTurkishTitleCase(recipeData.title).slice(0, 120),
       sourceUrl: recipeData.sourceUrl.slice(0, 500),
       creatorHandle: recipeData.creatorHandle?.trim() ? recipeData.creatorHandle.trim().slice(0, 80) : undefined,
       description: (recipeData.description || '').slice(0, 2000),

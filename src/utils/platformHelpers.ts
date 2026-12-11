@@ -121,3 +121,13 @@ export function getExternalLinkProps(url?: string): {
     rel: 'noopener noreferrer',
   };
 }
+
+export function toTurkishTitleCase(input: string): string {
+  const normalized = input.trim().replace(/\s+/g, ' ');
+  if (!normalized) return '';
+  return normalized
+    .toLocaleLowerCase('tr-TR')
+    .replace(/(^|[\s(\["\/\-])(\p{L})/gu, (_, prefix: string, char: string) => {
+      return `${prefix}${char.toLocaleUpperCase('tr-TR')}`;
+    });
+}
