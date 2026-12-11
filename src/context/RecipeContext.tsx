@@ -100,7 +100,16 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [recipes, setRecipes] = useState<Recipe[]>(() => {
     const cached = localStorage.getItem(LOCAL_STORAGE_RECIPES);
-    return cached ? JSON.parse(cached) : INITIAL_RECIPES;
+    if (!cached) return INITIAL_RECIPES;
+    try {
+      const parsed = JSON.parse(cached) as Recipe[];
+      return parsed.map((item) => ({
+        ...item,
+        title: toTurkishTitleCase(item.title || ''),
+      }));
+    } catch {
+      return INITIAL_RECIPES;
+    }
   });
 
   const [userLists, setUserLists] = useState<UserList[]>(() => {
@@ -152,7 +161,12 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const loaded: Recipe[] = [];
         const loadedIds = new Set<string>();
         snapshot.forEach((docSnap) => {
-          loaded.push({ id: docSnap.id, ...docSnap.data() } as Recipe);
+          const data = docSnap.data() as Omit<Recipe, 'id'>;
+          loaded.push({
+            ...data,
+            id: docSnap.id,
+            title: toTurkishTitleCase(data.title || ''),
+          } as Recipe);
           loadedIds.add(docSnap.id);
         });
         // Include starter recipes that haven't been persisted yet

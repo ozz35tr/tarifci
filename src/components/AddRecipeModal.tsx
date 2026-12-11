@@ -11,7 +11,7 @@ import {
 import { useRecipes } from '../context/RecipeContext';
 import { useAuth } from '../context/AuthContext';
 import { SocialPlatform, RecipeCategory } from '../types/recipe';
-import { detectPlatformFromUrl, getPlatformInfo, CATEGORY_LABELS } from '../utils/platformHelpers';
+import { detectPlatformFromUrl, getPlatformInfo, CATEGORY_LABELS, toTurkishTitleCase } from '../utils/platformHelpers';
 
 interface AddRecipeModalProps {
   isOpen: boolean;
@@ -156,8 +156,9 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
 
     try {
       setLoading(true);
+      const formattedTitle = toTurkishTitleCase(title);
       const recipeId = await addRecipe({
-        title: title.trim(),
+        title: formattedTitle,
         sourceUrl: sourceUrl.trim(),
         sourcePlatform,
         creatorHandle: creatorHandle.trim() || undefined,

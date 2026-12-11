@@ -123,11 +123,16 @@ export function getExternalLinkProps(url?: string): {
 }
 
 export function toTurkishTitleCase(input: string): string {
-  const normalized = input.trim().replace(/\s+/g, ' ');
+  const normalized = input
+    .normalize('NFC')
+    .replace(/I\u0307/g, 'İ')
+    .replace(/i\u0307/g, 'i')
+    .trim()
+    .replace(/\s+/g, ' ');
   if (!normalized) return '';
   return normalized
     .toLocaleLowerCase('tr-TR')
-    .replace(/(^|[\s(\["\/\-])(\p{L})/gu, (_, prefix: string, char: string) => {
+    .replace(/(^|[\s(\["\/,&+\-])(\p{L})/gu, (_, prefix: string, char: string) => {
       return `${prefix}${char.toLocaleUpperCase('tr-TR')}`;
     });
 }
