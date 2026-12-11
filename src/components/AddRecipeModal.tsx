@@ -118,6 +118,59 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
   const [pasteHint, setPasteHint] = useState<string | null>(null);
   const pasteZoneRef = useRef<HTMLDivElement>(null);
 
+  const handlingPasteRef = useRef(false);
+
+  const compressImageElement = useCallback((img: HTMLImageElement): string | null => {
+    try {
+      const targetMaxBytes = 380000;
+      const hardMaxBytes = 550000;
+      const dimensions = [1280, 1080, 900];
+      const qualities = [0.86, 0.78, 0.7];
+      let bestResult: string | null = null;
+
+      for (const maxDim of dimensions) {
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
+        if (!width || !height) return null;
+
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, width, height);
+
+        for (const q of qualities) {
+          const candidate = encodeCanvasHighQuality(canvas, q);
+          bestResult = candidate;
+          if (candidate.length <= targetMaxBytes) {
+            return candidate;
+          }
+        }
+
+        if (bestResult && bestResult.length <= hardMaxBytes) {
+          return bestResult;
+        }
+      }
+
+      return bestResult;
+    } catch {
+      return null;
+    }
+  }, []);
+
   const applyPastedBlob = useCallback(async (blob: Blob) => {
     setErrorMsg(null);
     setPasteHint('Fotoğraf hazırlanıyor...');
@@ -133,26 +186,50 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
   }, []);
 
   const applyImageSource = useCallback(
-    async (rawSrc: string): Promise<boolean> => {
+    async (rawSrc: string, imgEl?: HTMLImageElement): Promise<boolean> => {
       const src = rawSrc.trim();
       if (!src) return false;
-      if (src.startsWith('data:image/') || src.startsWith('blob:')) {
+      if (src.startsWith('data:image/') || src.startsWith('blob:') || src.startsWith('webkit-fake-url:')) {
         try {
-          const resp = await fetch(src);
-          const blob = await resp.blob();
-          await applyPastedBlob(blob);
-          return true;
+          if (!src.startsWith('webkit-fake-url:')) {
+            const resp = await fetch(src);
+            const blob = await resp.blob();
+            await applyPastedBlob(blob);
+            return true;
+          }
         } catch {
-          if (src.startsWith('data:image/')) {
-            setImagePreview(src);
-            setImageUrl(src);
+          // Fallback to direct image element or data URL below
+        }
+
+        if (imgEl) {
+          if (!imgEl.complete) {
+            await new Promise<void>((res) => {
+              imgEl.onload = () => res();
+              imgEl.onerror = () => res();
+              setTimeout(res, 600);
+            });
+          }
+          const compressed = compressImageElement(imgEl);
+          if (compressed) {
+            setErrorMsg(null);
+            setImagePreview(compressed);
+            setImageUrl(compressed);
             setPasteHint('Fotoğraf panodan eklendi.');
             return true;
           }
-          return false;
         }
+
+        if (src.startsWith('data:image/')) {
+          setErrorMsg(null);
+          setImagePreview(src);
+          setImageUrl(src);
+          setPasteHint('Fotoğraf panodan eklendi.');
+          return true;
+        }
+        return false;
       }
       if (/^https?:\/\/.+/i.test(src)) {
+        setErrorMsg(null);
         setImageUrl(src);
         setImagePreview(src);
         setPasteHint('Görsel bağlantısı panodan eklendi.');
@@ -160,7 +237,7 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
       }
       return false;
     },
-    [applyPastedBlob]
+    [applyPastedBlob, compressImageElement]
   );
 
   const extractImageSrcFromHtml = useCallback((html: string): string | null => {
@@ -174,6 +251,26 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
       return match?.[1] || null;
     }
   }, []);
+
+  const hasSyncClipboardImagePayload = useCallback(
+    (clipboardData: DataTransfer | null): boolean => {
+      if (!clipboardData) return false;
+      if (clipboardData.files && Array.from(clipboardData.files).some((f) => f.type.startsWith('image/'))) {
+        return true;
+      }
+      if (clipboardData.items && Array.from(clipboardData.items).some((item) => item.type.startsWith('image/'))) {
+        return true;
+      }
+      const html = clipboardData.getData('text/html');
+      if (extractImageSrcFromHtml(html)) {
+        return true;
+      }
+      const uriList = clipboardData.getData('text/uri-list')?.trim() || '';
+      const plain = clipboardData.getData('text/plain')?.trim() || '';
+      return /^(https?:\/\/|data:image\/)/i.test(uriList) || /^(https?:\/\/|data:image\/)/i.test(plain);
+    },
+    [extractImageSrcFromHtml]
+  );
 
   const handleClipboardPasteData = useCallback(
     async (clipboardData: DataTransfer | null): Promise<boolean> => {
@@ -565,13 +662,16 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
                       aria-label="Kopyalanan fotoğrafı buraya yapıştırın"
                       data-image-paste-box="true"
                       onInput={() => {
+                        if (handlingPasteRef.current) return;
                         const zone = pasteZoneRef.current;
                         if (!zone) return;
                         const imgEl = zone.querySelector('img');
                         if (imgEl?.src) {
-                          const src = imgEl.src;
-                          zone.innerHTML = '';
-                          void applyImageSource(src);
+                          handlingPasteRef.current = true;
+                          void applyImageSource(imgEl.src, imgEl).finally(() => {
+                            if (pasteZoneRef.current) pasteZoneRef.current.innerHTML = '';
+                            handlingPasteRef.current = false;
+                          });
                           return;
                         }
                         const txt = zone.textContent?.trim() || '';
@@ -581,30 +681,49 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
                         }
                       }}
                       onPaste={async (e) => {
-                        const handled = await handleClipboardPasteData(e.clipboardData);
-                        if (handled) {
+                        if (hasSyncClipboardImagePayload(e.clipboardData)) {
                           e.preventDefault();
-                          if (pasteZoneRef.current) {
-                            pasteZoneRef.current.innerHTML = '';
+                          handlingPasteRef.current = true;
+                          try {
+                            const handled = await handleClipboardPasteData(e.clipboardData);
+                            if (pasteZoneRef.current) {
+                              pasteZoneRef.current.innerHTML = '';
+                            }
+                            if (!handled) {
+                              setErrorMsg('Panoda geçerli bir fotoğraf veya görsel bağlantısı bulunamadı.');
+                            }
+                          } finally {
+                            handlingPasteRef.current = false;
                           }
                           return;
                         }
+
                         // Allow iOS WebKit to insert <img> into contentEditable, then extract and compress it
+                        handlingPasteRef.current = true;
                         setTimeout(async () => {
-                          const zone = pasteZoneRef.current;
-                          if (!zone) return;
-                          const imgEl = zone.querySelector('img');
-                          const txt = zone.textContent?.trim() || '';
-                          zone.innerHTML = '';
-                          if (imgEl?.src) {
-                            const ok = await applyImageSource(imgEl.src);
-                            if (ok) return;
+                          try {
+                            const zone = pasteZoneRef.current;
+                            if (!zone) return;
+                            const imgEl = zone.querySelector('img');
+                            const txt = zone.textContent?.trim() || '';
+                            if (imgEl?.src) {
+                              const ok = await applyImageSource(imgEl.src, imgEl);
+                              zone.innerHTML = '';
+                              if (ok) return;
+                            } else {
+                              zone.innerHTML = '';
+                            }
+                            if (txt && (await applyImageSource(txt))) {
+                              return;
+                            }
+                            setErrorMsg('Panoda geçerli bir fotoğraf veya görsel bağlantısı bulunamadı.');
+                          } finally {
+                            if (pasteZoneRef.current) {
+                              pasteZoneRef.current.innerHTML = '';
+                            }
+                            handlingPasteRef.current = false;
                           }
-                          if (txt && (await applyImageSource(txt))) {
-                            return;
-                          }
-                          setErrorMsg('Panoda geçerli bir fotoğraf veya görsel bağlantısı bulunamadı.');
-                        }, 60);
+                        }, 80);
                       }}
                       className="w-full min-h-[44px] px-3 py-2.5 text-xs bg-stone-50 dark:bg-stone-800 border border-dashed border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 rounded-xl focus:outline-none focus:border-orange-500 text-center empty:before:content-[attr(data-placeholder)] empty:before:text-stone-400 empty:before:pointer-events-none"
                       data-placeholder="Buraya dokunup 'Yapıştır' deyin (Fotoğraf / Link)"
