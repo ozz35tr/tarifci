@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   Link as LinkIcon,
@@ -7,6 +7,7 @@ import {
   Check,
   AlertCircle,
   LogIn,
+  ClipboardPaste,
 } from 'lucide-react';
 import { useRecipes } from '../context/RecipeContext';
 import { useAuth } from '../context/AuthContext';
@@ -34,7 +35,7 @@ function encodeCanvasHighQuality(canvas: HTMLCanvasElement, quality: number): st
   return canvas.toDataURL('image/jpeg', quality);
 }
 
-async function compressImageFile(file: File): Promise<string> {
+async function compressImageFile(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Fotoğraf okunamadı.'));
@@ -114,6 +115,131 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
   const [addToWishlist, setAddToWishlist] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pasteHint, setPasteHint] = useState<string | null>(null);
+  const [pasteBoxValue, setPasteBoxValue] = useState('');
+
+  const applyPastedBlob = useCallback(async (blob: Blob) => {
+    setErrorMsg(null);
+    setPasteHint('Fotoğraf hazırlanıyor...');
+    try {
+      const compressed = await compressImageFile(blob);
+      setImagePreview(compressed);
+      setImageUrl(compressed);
+      setPasteHint('Fotoğraf panodan eklendi.');
+    } catch {
+      setPasteHint(null);
+      setErrorMsg('Yapıştırılan fotoğraf işlenemedi.');
+    }
+  }, []);
+
+  const handleClipboardPasteData = useCallback(
+    async (clipboardData: DataTransfer | null): Promise<boolean> => {
+      if (!clipboardData) return false;
+
+      // 1. Check clipboard items for image blobs
+      if (clipboardData.items) {
+        for (let i = 0; i < clipboardData.items.length; i += 1) {
+          const item = clipboardData.items[i];
+          if (item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) {
+              await applyPastedBlob(file);
+              return true;
+            }
+          }
+        }
+      }
+
+      // 2. Fallback: check clipboardData.files
+      if (clipboardData.files && clipboardData.files.length > 0) {
+        const imageFile = Array.from(clipboardData.files).find((f) => f.type.startsWith('image/'));
+        if (imageFile) {
+          await applyPastedBlob(imageFile);
+          return true;
+        }
+      }
+
+      // 3. Check if clipboard contains a direct image URL
+      const text = clipboardData.getData('text/plain')?.trim();
+      if (text && /^https?:\/\/.+/i.test(text)) {
+        setImageUrl(text);
+        setImagePreview(text);
+        setPasteHint('Görsel linki panodan yapıştırıldı.');
+        return true;
+      }
+
+      return false;
+    },
+    [applyPastedBlob]
+  );
+
+  // Support Ctrl+V / Cmd+V anywhere while AddRecipeModal is open
+  useEffect(() => {
+    if (!isOpen) return;
+    const onWindowPaste = async (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTextInput =
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') &&
+        target.getAttribute('data-image-paste-box') !== 'true';
+
+      // If user is typing in Title/URL/Description, only intercept if clipboard actually holds an image
+      const hasImage =
+        e.clipboardData?.items &&
+        Array.from(e.clipboardData.items).some((item) => item.type.startsWith('image/'));
+
+      if (isTextInput && !hasImage) {
+        return;
+      }
+
+      if (hasImage || target?.getAttribute('data-image-paste-box') === 'true') {
+        const handled = await handleClipboardPasteData(e.clipboardData);
+        if (handled) {
+          e.preventDefault();
+          setPasteBoxValue('');
+        }
+      }
+    };
+
+    window.addEventListener('paste', onWindowPaste);
+    return () => window.removeEventListener('paste', onWindowPaste);
+  }, [isOpen, handleClipboardPasteData]);
+
+  const handlePasteButtonClick = async () => {
+    setErrorMsg(null);
+    setPasteHint(null);
+    if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
+      setPasteHint('Tarayıcı doğrudan pano okumayı desteklemiyor; aşağıdaki yapıştırma alanına dokunup "Yapıştır" deyin.');
+      return;
+    }
+
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const imageType = item.types.find((type) => type.startsWith('image/'));
+        if (imageType) {
+          const blob = await item.getType(imageType);
+          await applyPastedBlob(blob);
+          return;
+        }
+      }
+      for (const item of items) {
+        if (item.types.includes('text/plain')) {
+          const textBlob = await item.getType('text/plain');
+          const text = (await textBlob.text()).trim();
+          if (/^https?:\/\/.+/i.test(text)) {
+            setImageUrl(text);
+            setImagePreview(text);
+            setPasteHint('Görsel linki panodan yapıştırıldı.');
+            return;
+          }
+        }
+      }
+      setErrorMsg('Panoda kopyalanmış bir fotoğraf veya görsel bağlantısı bulunamadı.');
+    } catch {
+      setPasteHint('Pano izni için aşağıdaki alana dokunup "Yapıştır" (veya Ctrl+V) seçeneğini kullanabilirsiniz.');
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -131,6 +257,7 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
     if (file) {
       try {
         setErrorMsg(null);
+        setPasteHint(null);
         const compressed = await compressImageFile(file);
         setImagePreview(compressed);
         setImageUrl(compressed);
@@ -143,6 +270,7 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
   const handleSelectPresetImage = (path: string) => {
     setImageUrl(path);
     setImagePreview(path);
+    setPasteHint(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -191,6 +319,8 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
       setImagePreview('');
       setDescription('');
       setErrorMsg(null);
+      setPasteHint(null);
+      setPasteBoxValue('');
     } catch (err) {
       console.error('Error saving recipe:', err);
       const message =
@@ -333,13 +463,56 @@ export const AddRecipeModal: React.FC<AddRecipeModalProps> = ({ isOpen, onClose,
           <div>
             <label className="block text-xs font-semibold text-stone-900 dark:text-stone-100 mb-1.5">Yemeğin Resmi</label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-              {/* File upload from phone or computer */}
-              <label className="flex flex-col items-center justify-center border-2 border-dashed border-stone-300 dark:border-stone-700 rounded-2xl p-4 hover:border-orange-500 dark:hover:border-orange-500 hover:bg-orange-50/30 dark:hover:bg-stone-800/40 transition cursor-pointer text-center">
-                <Upload className="w-5 h-5 text-orange-600 mb-1" />
-                <span className="font-semibold text-stone-800 dark:text-stone-200">Cihazdan Fotoğraf Yükle</span>
-                <span className="text-[10px] text-stone-400 mt-0.5">Galeriden veya Kameradan</span>
-                <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
-              </label>
+              {/* File upload + Clipboard Paste */}
+              <div className="space-y-2">
+                <label className="flex flex-col items-center justify-center border-2 border-dashed border-stone-300 dark:border-stone-700 rounded-2xl p-4 hover:border-orange-500 dark:hover:border-orange-500 hover:bg-orange-50/30 dark:hover:bg-stone-800/40 transition cursor-pointer text-center">
+                  <Upload className="w-5 h-5 text-orange-600 mb-1" />
+                  <span className="font-semibold text-stone-800 dark:text-stone-200">Cihazdan Fotoğraf Yükle</span>
+                  <span className="text-[10px] text-stone-400 mt-0.5">Galeriden veya Kameradan</span>
+                  <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
+                </label>
+
+                <div className="flex flex-col gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handlePasteButtonClick}
+                    className="w-full py-2 px-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 hover:bg-orange-50 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <ClipboardPaste className="w-4 h-4 text-orange-600 dark:text-orange-400" />
+                    <span>Panodan Fotoğraf Yapıştır</span>
+                  </button>
+
+                  <input
+                    type="text"
+                    data-image-paste-box="true"
+                    value={pasteBoxValue}
+                    onChange={(e) => {
+                      const val = e.target.value.trim();
+                      if (/^https?:\/\/.+/i.test(val)) {
+                        setImageUrl(val);
+                        setImagePreview(val);
+                        setPasteHint('Görsel linki yapıştırıldı.');
+                      }
+                      setPasteBoxValue('');
+                    }}
+                    onPaste={async (e) => {
+                      const handled = await handleClipboardPasteData(e.clipboardData);
+                      if (handled) {
+                        e.preventDefault();
+                      }
+                      setPasteBoxValue('');
+                    }}
+                    placeholder="Veya buraya dokunup yapıştırın (Ctrl+V / Uzun bas)"
+                    className="w-full px-3 py-2 text-[11px] bg-stone-50 dark:bg-stone-800 border border-dashed border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-200 rounded-xl focus:outline-none focus:border-orange-500 text-center placeholder-stone-400"
+                  />
+
+                  {pasteHint && (
+                    <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium text-center">
+                      {pasteHint}
+                    </p>
+                  )}
+                </div>
+              </div>
 
               {/* Or paste image URL */}
               <div>

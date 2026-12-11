@@ -135,7 +135,7 @@ export const CustomListsView: React.FC<CustomListsViewProps> = ({
           {/* Lists Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {userLists.map((list) => {
-              const count = list.recipeIds.length;
+              const count = list.recipeIds.filter((id) => recipes.some((r) => r.id === id)).length;
               return (
                 <div
                   key={list.id}

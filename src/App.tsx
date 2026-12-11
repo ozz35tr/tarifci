@@ -100,7 +100,7 @@ function MainApp() {
   });
 
   return (
-    <div className="min-h-dvh bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans flex flex-col selection:bg-orange-500 selection:text-white transition-colors">
+    <div className="min-h-dvh w-full max-w-full overflow-x-hidden bg-stone-50 dark:bg-stone-950 text-stone-900 dark:text-stone-100 font-sans flex flex-col selection:bg-orange-500 selection:text-white transition-colors">
       {/* Top Navigation */}
       <Navbar
         currentTab={currentTab}
@@ -110,7 +110,7 @@ function MainApp() {
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12">
+      <main className="flex-1 max-w-7xl w-full overflow-x-hidden mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 pb-24 md:pb-12">
         {/* VIEW 1: EXPLORE FEED / POPULAR RECIPES */}
         {currentTab === 'explore' && (
           <div className="space-y-6">
@@ -265,20 +265,34 @@ function MainApp() {
             {sortedRecipes.length === 0 ? (
               <div className="text-center py-16 bg-white dark:bg-stone-900 rounded-3xl border border-stone-200 dark:border-stone-800 p-8">
                 <UtensilsCrossed className="w-12 h-12 mx-auto text-stone-300 dark:text-stone-600 mb-2" />
-                <h3 className="text-base font-bold text-stone-800 dark:text-stone-100">Tarif Bulunamadı</h3>
+                <h3 className="text-base font-bold text-stone-800 dark:text-stone-100">
+                  {recipes.length === 0 ? 'Henüz Tarif Eklenmedi' : 'Tarif Bulunamadı'}
+                </h3>
                 <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 max-w-sm mx-auto mb-4">
-                  Arama kriterlerinize uygun tarif bulunamadı. Filtreleri sıfırlayabilir veya sosyal medyadan yeni bir tarif linki ekleyebilirsiniz.
+                  {recipes.length === 0
+                    ? 'Instagram, TikTok, YouTube veya web üzerindeki favori yemek tariflerinizi hemen ekleyip kendi defterinizi oluşturun.'
+                    : 'Arama kriterlerinize uygun tarif bulunamadı. Filtreleri sıfırlayabilir veya sosyal medyadan yeni bir tarif linki ekleyebilirsiniz.'}
                 </p>
-                <button
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedCategory('all');
-                    setSelectedPlatform('all');
-                  }}
-                  className="px-4 py-2 bg-stone-900 dark:bg-stone-800 text-white text-xs font-semibold rounded-xl hover:bg-stone-800 dark:hover:bg-stone-700 transition cursor-pointer"
-                >
-                  Filtreleri Temizle
-                </button>
+                {recipes.length === 0 ? (
+                  <button
+                    onClick={() => setIsAddModalOpen(true)}
+                    className="px-5 py-2.5 bg-orange-600 text-white text-xs font-bold rounded-xl hover:bg-orange-700 transition shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>İlk Tarifi Ekle</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedCategory('all');
+                      setSelectedPlatform('all');
+                    }}
+                    className="px-4 py-2 bg-stone-900 dark:bg-stone-800 text-white text-xs font-semibold rounded-xl hover:bg-stone-800 dark:hover:bg-stone-700 transition cursor-pointer"
+                  >
+                    Filtreleri Temizle
+                  </button>
+                )}
               </div>
             ) : viewMode === 'cards' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">

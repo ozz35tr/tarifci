@@ -80,7 +80,7 @@ function buildDefaultLists(ownerId: string): UserList[] {
       name: 'Denenmek Üzere (İstek Listesi)',
       description: 'Sosyal medyada görüp ilk fırsatta denemek istediğim tarifler',
       icon: 'Bookmark',
-      recipeIds: ['seed-san-sebastian', 'seed-truffle-pasta'],
+      recipeIds: [],
       createdAt: now,
     },
     {
@@ -89,7 +89,7 @@ function buildDefaultLists(ownerId: string): UserList[] {
       name: 'Favorilerim & Beğendiklerim',
       description: 'Daha önce yapıp bayıldığım ve puanladığım tarifler',
       icon: 'Heart',
-      recipeIds: ['seed-butter-chicken', 'seed-avocado-toast'],
+      recipeIds: [],
       createdAt: now,
     },
   ];
@@ -103,10 +103,12 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!cached) return INITIAL_RECIPES;
     try {
       const parsed = JSON.parse(cached) as Recipe[];
-      return parsed.map((item) => ({
-        ...item,
-        title: toTurkishTitleCase(item.title || ''),
-      }));
+      return parsed
+        .filter((item) => item?.id && !item.id.startsWith('seed-'))
+        .map((item) => ({
+          ...item,
+          title: toTurkishTitleCase(item.title || ''),
+        }));
     } catch {
       return INITIAL_RECIPES;
     }
@@ -114,18 +116,42 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [userLists, setUserLists] = useState<UserList[]>(() => {
     const cached = localStorage.getItem(LOCAL_STORAGE_LISTS);
-    if (cached) return JSON.parse(cached);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached) as UserList[];
+        return parsed.map((l) => ({
+          ...l,
+          recipeIds: (l.recipeIds || []).filter((id) => !id.startsWith('seed-')),
+        }));
+      } catch {
+        return buildDefaultLists('default');
+      }
+    }
     return buildDefaultLists('default');
   });
 
   const [likedRecipeIds, setLikedRecipeIds] = useState<Set<string>>(() => {
     const cached = localStorage.getItem(LOCAL_STORAGE_LIKES);
-    return cached ? new Set(JSON.parse(cached)) : new Set(['seed-truffle-pasta']);
+    if (!cached) return new Set();
+    try {
+      const parsed = JSON.parse(cached) as string[];
+      return new Set(parsed.filter((id) => !id.startsWith('seed-')));
+    } catch {
+      return new Set();
+    }
   });
 
   const [userRatings, setUserRatings] = useState<Record<string, number>>(() => {
     const cached = localStorage.getItem(LOCAL_STORAGE_RATINGS);
-    return cached ? JSON.parse(cached) : { 'seed-truffle-pasta': 5 };
+    if (!cached) return {};
+    try {
+      const parsed = JSON.parse(cached) as Record<string, number>;
+      return Object.fromEntries(
+        Object.entries(parsed).filter(([id]) => !id.startsWith('seed-'))
+      );
+    } catch {
+      return {};
+    }
   });
 
   const [loading] = useState(false);
@@ -151,7 +177,7 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Helper: Check if a real authenticated Firebase user is active
   const activeFirebaseUid = firebaseUser?.uid || null;
 
-  // Fetch Recipes from Firestore (combine with starter recipes so feed is never empty)
+  // Fetch Recipes from Firestore
   const refreshRecipes = useCallback(async () => {
     try {
       const q = query(collection(db, 'recipes'), orderBy('createdAt', 'desc'), limit(80));
@@ -159,19 +185,18 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (!snapshot.empty) {
         const loaded: Recipe[] = [];
-        const loadedIds = new Set<string>();
         snapshot.forEach((docSnap) => {
+          if (docSnap.id.startsWith('seed-')) return;
           const data = docSnap.data() as Omit<Recipe, 'id'>;
           loaded.push({
             ...data,
             id: docSnap.id,
             title: toTurkishTitleCase(data.title || ''),
           } as Recipe);
-          loadedIds.add(docSnap.id);
         });
-        // Include starter recipes that haven't been persisted yet
-        const missingSeeds = INITIAL_RECIPES.filter((seed) => !loadedIds.has(seed.id));
-        setRecipes([...loaded, ...missingSeeds]);
+        setRecipes(loaded);
+      } else {
+        setRecipes((prev) => prev.filter((item) => !item.id.startsWith('seed-')));
       }
     } catch (err) {
       console.warn('Firestore getDocs fallback to cache:', err);
@@ -219,7 +244,14 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           }
         } else {
           const fetched: UserList[] = [];
-          snapshot.forEach((d) => fetched.push({ id: d.id, ...d.data() } as UserList));
+          snapshot.forEach((d) => {
+            const listData = d.data() as Omit<UserList, 'id'>;
+            fetched.push({
+              ...listData,
+              id: d.id,
+              recipeIds: (listData.recipeIds || []).filter((id) => !id.startsWith('seed-')),
+            } as UserList);
+          });
           setUserLists(fetched);
         }
       } catch (err) {
@@ -485,37 +517,6 @@ export const RecipeProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return JSON.parse(cached);
     }
 
-    if (recipeId === 'seed-san-sebastian') {
-      return [
-        {
-          id: 'c1',
-          recipeId,
-          userId: 'u1',
-          userName: 'Melis Demir',
-          content: 'Dün akşam denedim, fırından çıkarınca biraz sallanması tam kıvamı demekmiş. Harika oldu!',
-          createdAt: '2026-11-28T19:30:00Z',
-        },
-        {
-          id: 'c2',
-          recipeId,
-          userId: 'u2',
-          userName: 'Canberk Y.',
-          content: 'Kullandığınız peynir markası nedir? Pınar Beyaz ve mascarpone karışımı süper sonuç veriyor.',
-          createdAt: '2026-11-30T14:10:00Z',
-        },
-      ];
-    } else if (recipeId === 'seed-truffle-pasta') {
-      return [
-        {
-          id: 'c3',
-          recipeId,
-          userId: 'u3',
-          userName: 'Derya Aydın',
-          content: 'Sosun kıvamı restorandakilerden farksız oldu. TikTok videosundaki gibi makarnanın haşlama suyundan 1 kepçe eklemek şart!',
-          createdAt: '2026-12-03T11:45:00Z',
-        },
-      ];
-    }
     return [];
   }, []);
 
