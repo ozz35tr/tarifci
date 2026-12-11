@@ -12,7 +12,7 @@ import {
 import { Recipe } from '../types/recipe';
 import { useRecipes } from '../context/RecipeContext';
 import { useAuth } from '../context/AuthContext';
-import { getPlatformInfo, CATEGORY_LABELS } from '../utils/platformHelpers';
+import { getPlatformInfo, CATEGORY_LABELS, getExternalLinkProps } from '../utils/platformHelpers';
 
 interface RecipeCardProps {
   recipe: Recipe;
@@ -41,12 +41,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
     setIsLiking(false);
   };
 
-  const handleOpenSource = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (recipe.sourceUrl) {
-      window.open(recipe.sourceUrl, '_blank', 'noopener,noreferrer');
-    }
-  };
+  const externalLinkProps = getExternalLinkProps(recipe.sourceUrl);
 
   const handleDelete = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -97,13 +92,14 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
             </button>
           )}
 
-          <button
-            onClick={handleOpenSource}
+          <a
+            {...externalLinkProps}
+            onClick={(e) => e.stopPropagation()}
             className="p-2 rounded-xl bg-black/60 backdrop-blur-md text-white/90 hover:text-white hover:bg-orange-600 transition-colors shadow-xs"
             title="Orijinal Gönderiye Git"
           >
             <ExternalLink className="w-3.5 h-3.5" />
-          </button>
+          </a>
         </div>
 
         {/* Creator Handle badge */}
@@ -203,13 +199,14 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
               <BookmarkPlus className="w-4 h-4" />
             </button>
 
-            <button
-              onClick={handleOpenSource}
+            <a
+              {...externalLinkProps}
+              onClick={(e) => e.stopPropagation()}
               className="px-2 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-orange-600 hover:text-white dark:hover:bg-orange-600 text-stone-700 dark:text-stone-300 font-medium text-[11px] transition cursor-pointer flex items-center gap-1"
               title="Sosyal Medya Linkini Aç"
             >
               <span>Tarife Git</span>
-            </button>
+            </a>
           </div>
         </div>
       </div>

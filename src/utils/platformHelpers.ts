@@ -77,3 +77,47 @@ export const CATEGORY_LABELS: Record<string, string> = {
   makarna: 'Makarna & Hamurişi',
   diger: 'Diğer Lezzetler',
 };
+
+export function normalizeExternalUrl(url?: string): string {
+  if (!url) return '#';
+  const trimmed = url.trim();
+  if (!trimmed) return '#';
+  if (/^javascript:/i.test(trimmed) || /^data:/i.test(trimmed) || /^vbscript:/i.test(trimmed)) {
+    return '#';
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  return `https://${trimmed}`;
+}
+
+export function isIOSStandalonePWA(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const isIOS =
+    /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!isIOS) return false;
+  const navWithStandalone = navigator as Navigator & { standalone?: boolean };
+  const isStandaloneDisplay =
+    typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
+  return Boolean(navWithStandalone.standalone || isStandaloneDisplay);
+}
+
+export function getExternalLinkProps(url?: string): {
+  href: string;
+  target?: string;
+  rel?: string;
+} {
+  const href = normalizeExternalUrl(url);
+  if (href === '#') {
+    return { href: '#' };
+  }
+  if (isIOSStandalonePWA()) {
+    return { href };
+  }
+  return {
+    href,
+    target: '_blank',
+    rel: 'noopener noreferrer',
+  };
+}

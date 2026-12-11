@@ -15,7 +15,7 @@ import {
 import { Recipe, RecipeComment } from '../types/recipe';
 import { useRecipes } from '../context/RecipeContext';
 import { useAuth } from '../context/AuthContext';
-import { getPlatformInfo, CATEGORY_LABELS } from '../utils/platformHelpers';
+import { getPlatformInfo, CATEGORY_LABELS, getExternalLinkProps } from '../utils/platformHelpers';
 
 interface RecipeDetailModalProps {
   recipe: Recipe | null;
@@ -85,11 +85,7 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
     }
   };
 
-  const handleOpenSource = () => {
-    if (recipe.sourceUrl) {
-      window.open(recipe.sourceUrl, '_blank', 'noopener,noreferrer');
-    }
-  };
+  const externalLinkProps = getExternalLinkProps(recipe.sourceUrl);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs px-3 sm:px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-200">
@@ -134,14 +130,14 @@ export const RecipeDetailModal: React.FC<RecipeDetailModalProps> = ({
               </div>
 
               {/* Big CTA: Open Original Social Media Post */}
-              <button
-                onClick={handleOpenSource}
+              <a
+                {...externalLinkProps}
                 className="shrink-0 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-xs flex items-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"
               >
                 <ExternalLink className="w-4 h-4" />
                 <span className="hidden sm:inline">Orijinal Gönderiyi Aç</span>
                 <span className="sm:hidden">Bağlantıyı Aç</span>
-              </button>
+              </a>
             </div>
           </div>
 

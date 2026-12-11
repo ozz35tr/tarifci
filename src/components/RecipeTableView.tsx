@@ -14,7 +14,7 @@ import {
 import { Recipe } from '../types/recipe';
 import { useRecipes } from '../context/RecipeContext';
 import { useAuth } from '../context/AuthContext';
-import { getPlatformInfo, CATEGORY_LABELS } from '../utils/platformHelpers';
+import { getPlatformInfo, CATEGORY_LABELS, getExternalLinkProps } from '../utils/platformHelpers';
 
 interface RecipeTableViewProps {
   recipes: Recipe[];
@@ -69,10 +69,6 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
     }
   };
 
-  const handleOpenLink = (url: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
 
   const handleDelete = async (recipe: Recipe, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -157,6 +153,7 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
                 const platform = getPlatformInfo(recipe.sourcePlatform);
                 const isLiked = isLikedByUser(recipe.id);
                 const isOwner = user?.uid === recipe.authorId;
+                const externalLinkProps = getExternalLinkProps(recipe.sourceUrl);
 
                 return (
                   <tr
@@ -192,14 +189,15 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
 
                     {/* Platform */}
                     <td className="py-2.5 px-4 whitespace-nowrap">
-                      <span
-                        onClick={(e) => handleOpenLink(recipe.sourceUrl, e)}
+                      <a
+                        {...externalLinkProps}
+                        onClick={(e) => e.stopPropagation()}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border ${platform.badgeBg} hover:opacity-80 transition cursor-pointer`}
                       >
                         <span className={`w-1.5 h-1.5 rounded-full ${platform.dotColor}`} />
                         <span>{platform.name}</span>
                         <ExternalLink className="w-3 h-3 ml-0.5 opacity-60" />
-                      </span>
+                      </a>
                     </td>
 
                     {/* Category */}
@@ -254,14 +252,15 @@ export const RecipeTableView: React.FC<RecipeTableViewProps> = ({
                     {/* Actions: Direct Link to Social Post */}
                     <td className="py-2.5 px-4 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={(e) => handleOpenLink(recipe.sourceUrl, e)}
+                        <a
+                          {...externalLinkProps}
+                          onClick={(e) => e.stopPropagation()}
                           className="px-2.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium text-xs flex items-center gap-1 shadow-xs transition cursor-pointer"
-                          title="Sosyal Medya Gönderisini Yeni Sekmede Aç"
+                          title="Sosyal Medya Gönderisini Aç"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           <span>Bağlantıyı Aç</span>
-                        </button>
+                        </a>
 
                         <button
                           onClick={(e) => {
